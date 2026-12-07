@@ -19,6 +19,7 @@
 | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | 10강 | [실험] 비밀번호 확인 추가 — 실패 응답이 제각각 | 사칭 방지, 실패 응답 불일치 |
 | [`013`](https://github.com/tbafe26/p-14182-2/commit/013) | 11강 | 🔴 인증 실패는 401 로 통일 — 테스트 | 401, 실패 응답 통일 |
 | [`014`](https://github.com/tbafe26/p-14182-2/commit/014) | 11~12강 | 🟢 ServiceException 으로 인증 실패 응답 통일 | ServiceException, resultCode → 상태 코드 |
+| [`015`](https://github.com/tbafe26/p-14182-2/commit/015) | 13~14강 | 회원에 apiKey 추가 | apiKey, unique 제약 |
 
 ## 단계별 상세
 
@@ -193,5 +194,14 @@ public RsData<Void> handle(ServiceException ex, HttpServletResponse response) {
 ```
 
 **왜** `IllegalArgumentException` 같은 기존 예외는 메시지만 담을 수 있습니다. `ServiceException` 은 결과 코드까지 담으므로, 예외를 던지는 곳에서 정한 코드와 메시지가 응답까지 그대로 전달됩니다. 예외 핸들러는 `ResponseAspect` 의 대상이 아니어서 `HttpServletResponse` 로 상태 코드를 직접 설정합니다.
+
+**확인** `./gradlew test` 통과 (테스트 17개).
+
+#### 015 회원에 apiKey 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/015) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/015)
+
+**무엇을** `Member` 에 `apiKey` 를 추가했습니다. 회원을 만들 때 `UUID` 로 채웁니다. `username` 과 `apiKey` 에는 unique 제약을 걸었습니다.
+
+**왜** 지금은 요청마다 username/password 를 보내야 하고, 클라이언트도 비밀번호를 저장하고 있어야 합니다. 그 대신 쓸 인증 정보로 회원마다 고유한 apiKey 를 만듭니다. apiKey 로 회원을 찾으려면 회원마다 값이 달라야 하므로 unique 를 겁니다.
 
 **확인** `./gradlew test` 통과 (테스트 17개).
