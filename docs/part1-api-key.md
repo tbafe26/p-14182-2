@@ -15,6 +15,7 @@
 | [`008`](https://github.com/tbafe26/p-14182-2/commit/008) | 7~8강 | 테스트에 작성자 필드 검증 추가 | 응답 스펙을 테스트로 고정 |
 | [`009`](https://github.com/tbafe26/p-14182-2/commit/009) | 9강 | [실험] 글 작성 시 username 으로 작성자 지정 — 사칭 가능 | 인증 정보, 사칭 |
 | [`010`](https://github.com/tbafe26/p-14182-2/commit/010) | 9강 | 🔴 username 없이 글 작성하면 400 — 테스트 | 파라미터 검증, 400 vs 500 |
+| [`011`](https://github.com/tbafe26/p-14182-2/commit/011) | 9강 | 🟢 요청 파라미터 검증 실패를 400 으로 응답 | ConstraintViolationException, 전역 예외 처리 |
 
 ## 단계별 상세
 
@@ -126,3 +127,12 @@ private Member author;
 **왜** 요청 파라미터 검증 실패는 클라이언트 잘못이므로 500 이 아니라 400 이어야 합니다. 요청 본문 검증 실패(`title-NotBlank-...`)와 같은 형식으로 응답하게 만들 것입니다.
 
 **확인** `./gradlew test` 실패 1개 (`글 작성, without username`). 파라미터 검증 실패 시 나는 `ConstraintViolationException` 을 처리하는 곳이 없어 그대로 터집니다. 실제 서버에서는 500 입니다(009 확인 결과).
+
+#### 011 🟢 요청 파라미터 검증 실패를 400 으로 응답
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/011) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/011)
+
+**무엇을** `GlobalExceptionHandler` 에 `ConstraintViolationException` 처리를 추가했습니다. 위반 항목을 `필드-제약-메시지` 로 바꿔 정렬한 뒤 400 `400-1` 로 응답합니다.
+
+**왜** 요청 본문 검증 실패(`MethodArgumentNotValidException`)와 파라미터 검증 실패(`ConstraintViolationException`)는 예외 종류가 다릅니다. 클라이언트 입장에서는 둘 다 "요청이 잘못됐다"는 같은 뜻이므로 같은 형식으로 응답합니다.
+
+**확인** `./gradlew test` 통과 (테스트 15개).
