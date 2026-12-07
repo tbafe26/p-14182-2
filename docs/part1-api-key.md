@@ -8,6 +8,7 @@
 |---|---|---|---|
 | [`002`](https://github.com/tbafe26/p-14182-2/commit/002) | 1강 | 스프링부트 프로젝트 생성 | Spring Initializr, Gradle 래퍼 |
 | [`003`](https://github.com/tbafe26/p-14182-2/commit/003) | 2강 | 글/댓글 REST API 추가 | REST API, `RsData`, 전역 예외 처리 |
+| [`004`](https://github.com/tbafe26/p-14182-2/commit/004) | 4강 | 회원 엔티티와 샘플 회원 5명 | 엔티티, 샘플 데이터 순서 |
 
 ## 단계별 상세
 
@@ -36,3 +37,12 @@
 **왜** 지금은 누구나 글을 쓰고 지울 수 있습니다. 이후 단계에서 이 API 에 "누가 요청했는지"를 붙여 나갑니다.
 
 **확인** `./gradlew test` 통과 (테스트 14개: 글 9, 댓글 5).
+
+#### 004 회원 엔티티와 샘플 회원 5명
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/004) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/004)
+
+**무엇을** `Member`(username, password, nickname) 엔티티와 `MemberRepository`, `MemberService.join` 을 만들고, 샘플 회원 5명(system, admin, user1~3, 비밀번호 `1234`)을 생성했습니다.
+
+**왜** 인증은 "요청한 사람이 누구인지" 확인하는 일입니다. 그 "누구"에 해당하는 회원이 먼저 있어야 합니다. 회원은 글/댓글보다 먼저 만들어야 다음 단계에서 작성자로 지정할 수 있습니다.
+
+**확인** `./gradlew test` 통과 (테스트 14개).
