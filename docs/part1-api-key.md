@@ -9,6 +9,7 @@
 | [`002`](https://github.com/tbafe26/p-14182-2/commit/002) | 1강 | 스프링부트 프로젝트 생성 | Spring Initializr, Gradle 래퍼 |
 | [`003`](https://github.com/tbafe26/p-14182-2/commit/003) | 2강 | 글/댓글 REST API 추가 | REST API, `RsData`, 전역 예외 처리 |
 | [`004`](https://github.com/tbafe26/p-14182-2/commit/004) | 4강 | 회원 엔티티와 샘플 회원 5명 | 엔티티, 샘플 데이터 순서 |
+| [`005`](https://github.com/tbafe26/p-14182-2/commit/005) | 5강 | 글/댓글에 작성자 연결 | @ManyToOne(LAZY) |
 
 ## 단계별 상세
 
@@ -44,5 +45,19 @@
 **무엇을** `Member`(username, password, nickname) 엔티티와 `MemberRepository`, `MemberService.join` 을 만들고, 샘플 회원 5명(system, admin, user1~3, 비밀번호 `1234`)을 생성했습니다.
 
 **왜** 인증은 "요청한 사람이 누구인지" 확인하는 일입니다. 그 "누구"에 해당하는 회원이 먼저 있어야 합니다. 회원은 글/댓글보다 먼저 만들어야 다음 단계에서 작성자로 지정할 수 있습니다.
+
+**확인** `./gradlew test` 통과 (테스트 14개).
+
+#### 005 글/댓글에 작성자 연결
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/005) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/005)
+
+**무엇을** `Post`, `PostComment` 에 작성자(`author`)를 추가하고 샘플 글/댓글에 작성자를 지정했습니다. 글/댓글 작성 API 는 아직 요청한 사람을 알 수 없어서 작성자를 임시로 user1 로 고정했습니다.
+
+```java
+@ManyToOne(fetch = LAZY)
+private Member author;
+```
+
+**왜** "본인 글만 수정할 수 있다" 같은 권한 체크(인가)를 하려면 글과 댓글이 작성자를 알아야 합니다. `LAZY` 로 두면 작성자 정보가 실제로 필요할 때만 조회합니다.
 
 **확인** `./gradlew test` 통과 (테스트 14개).
