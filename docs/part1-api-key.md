@@ -16,6 +16,7 @@
 | [`009`](https://github.com/tbafe26/p-14182-2/commit/009) | 9강 | [실험] 글 작성 시 username 으로 작성자 지정 — 사칭 가능 | 인증 정보, 사칭 |
 | [`010`](https://github.com/tbafe26/p-14182-2/commit/010) | 9강 | 🔴 username 없이 글 작성하면 400 — 테스트 | 파라미터 검증, 400 vs 500 |
 | [`011`](https://github.com/tbafe26/p-14182-2/commit/011) | 9강 | 🟢 요청 파라미터 검증 실패를 400 으로 응답 | ConstraintViolationException, 전역 예외 처리 |
+| [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | 10강 | [실험] 비밀번호 확인 추가 — 실패 응답이 제각각 | 사칭 방지, 실패 응답 불일치 |
 
 ## 단계별 상세
 
@@ -136,3 +137,20 @@ private Member author;
 **왜** 요청 본문 검증 실패(`MethodArgumentNotValidException`)와 파라미터 검증 실패(`ConstraintViolationException`)는 예외 종류가 다릅니다. 클라이언트 입장에서는 둘 다 "요청이 잘못됐다"는 같은 뜻이므로 같은 형식으로 응답합니다.
 
 **확인** `./gradlew test` 통과 (테스트 15개).
+
+#### 012 [실험] 비밀번호 확인 추가 — 실패 응답이 제각각
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/012) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/012)
+
+**무엇을** 글 작성 시 `password` 도 받아서 회원의 비밀번호와 비교합니다. 다르면 `IllegalArgumentException` 을 던집니다.
+
+**왜** 다른 회원의 username 은 알 수 있어도 비밀번호는 모르므로 사칭이 어려워집니다. 대신 실패 응답을 보면 문제가 드러납니다.
+
+**확인** `./gradlew test` 통과 (테스트 15개). 서버를 띄워 확인한 결과:
+
+| 요청 | 결과 |
+|---|---|
+| user1 / 1234 | 201 |
+| user1 / 틀린 비밀번호 | **500** (기본 오류 응답) |
+| 없는 username | **404** `해당 데이터가 존재하지 않습니다.` |
+
+둘 다 "인증 실패"인데 상태 코드도 응답 형식도 다릅니다. 또한 요청마다 비밀번호를 보내야 하고, 클라이언트가 비밀번호를 저장하고 있어야 합니다.
