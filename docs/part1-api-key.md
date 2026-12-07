@@ -10,6 +10,7 @@
 | [`003`](https://github.com/tbafe26/p-14182-2/commit/003) | 2강 | 글/댓글 REST API 추가 | REST API, `RsData`, 전역 예외 처리 |
 | [`004`](https://github.com/tbafe26/p-14182-2/commit/004) | 4강 | 회원 엔티티와 샘플 회원 5명 | 엔티티, 샘플 데이터 순서 |
 | [`005`](https://github.com/tbafe26/p-14182-2/commit/005) | 5강 | 글/댓글에 작성자 연결 | @ManyToOne(LAZY) |
+| [`006`](https://github.com/tbafe26/p-14182-2/commit/006) | 6강 | 글 응답에 작성자 정보 추가 | DTO, 최소 공개 원칙 |
 
 ## 단계별 상세
 
@@ -61,3 +62,12 @@ private Member author;
 **왜** "본인 글만 수정할 수 있다" 같은 권한 체크(인가)를 하려면 글과 댓글이 작성자를 알아야 합니다. `LAZY` 로 두면 작성자 정보가 실제로 필요할 때만 조회합니다.
 
 **확인** `./gradlew test` 통과 (테스트 14개).
+
+#### 006 글 응답에 작성자 정보 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/006) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/006)
+
+**무엇을** `PostDto` 에 `authorId`, `authorName` 을 추가했습니다. `Member.getName()` 은 `nickname` 을 돌려줍니다.
+
+**왜** 화면에 작성자를 보여 주려면 응답에 작성자 정보가 필요합니다. `Member` 를 통째로 넣지 않고 id 와 이름만 담습니다. 응답에는 꼭 필요한 데이터만 담는 것이 좋습니다(최소 공개 원칙).
+
+**확인** `./gradlew test` 통과 (테스트 14개). 아직 테스트는 새 필드를 검증하지 않습니다(008 에서 추가).
