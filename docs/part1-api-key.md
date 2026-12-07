@@ -20,6 +20,7 @@
 | [`013`](https://github.com/tbafe26/p-14182-2/commit/013) | 11강 | 🔴 인증 실패는 401 로 통일 — 테스트 | 401, 실패 응답 통일 |
 | [`014`](https://github.com/tbafe26/p-14182-2/commit/014) | 11~12강 | 🟢 ServiceException 으로 인증 실패 응답 통일 | ServiceException, resultCode → 상태 코드 |
 | [`015`](https://github.com/tbafe26/p-14182-2/commit/015) | 13~14강 | 회원에 apiKey 추가 | apiKey, unique 제약 |
+| [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 15강 | 글 작성 인증을 apiKey 로 변경 | apiKey 인증 |
 
 ## 단계별 상세
 
@@ -205,3 +206,19 @@ public RsData<Void> handle(ServiceException ex, HttpServletResponse response) {
 **왜** 지금은 요청마다 username/password 를 보내야 하고, 클라이언트도 비밀번호를 저장하고 있어야 합니다. 그 대신 쓸 인증 정보로 회원마다 고유한 apiKey 를 만듭니다. apiKey 로 회원을 찾으려면 회원마다 값이 달라야 하므로 unique 를 겁니다.
 
 **확인** `./gradlew test` 통과 (테스트 17개).
+
+#### 016 글 작성 인증을 apiKey 로 변경
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/016) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/016)
+
+**무엇을** 글 작성 API 가 username/password 대신 `apiKey` 로 작성자를 찾습니다. 없는 apiKey 면 401 `401-1` `존재하지 않는 apiKey 입니다.` 입니다. 테스트도 apiKey 기준으로 바꾸고, 더 이상 쓰지 않는 username/password 실패 테스트 2개는 지웠습니다.
+
+```java
+@NotBlank @Size(min = 30, max = 50) String apiKey
+...
+Member actor = memberService.findByApiKey(apiKey)
+        .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 apiKey 입니다."));
+```
+
+**왜** 비밀번호가 요청마다 네트워크로 오가지 않고, 클라이언트도 비밀번호 대신 apiKey 만 저장하면 됩니다. apiKey 가 유출되는 것도 문제지만 비밀번호가 유출되는 것보다는 피해가 작습니다.
+
+**확인** `./gradlew test` 통과 (테스트 15개: 글 10, 댓글 5).
