@@ -14,6 +14,7 @@
 | [`007`](https://github.com/tbafe26/p-14182-2/commit/007) | 6강 | 댓글 응답에 작성자와 글 번호 추가 | DTO, 최소 공개 원칙 |
 | [`008`](https://github.com/tbafe26/p-14182-2/commit/008) | 7~8강 | 테스트에 작성자 필드 검증 추가 | 응답 스펙을 테스트로 고정 |
 | [`009`](https://github.com/tbafe26/p-14182-2/commit/009) | 9강 | [실험] 글 작성 시 username 으로 작성자 지정 — 사칭 가능 | 인증 정보, 사칭 |
+| [`010`](https://github.com/tbafe26/p-14182-2/commit/010) | 9강 | 🔴 username 없이 글 작성하면 400 — 테스트 | 파라미터 검증, 400 vs 500 |
 
 ## 단계별 상세
 
@@ -116,3 +117,12 @@ private Member author;
 | user2 가 `username=user1` 로 작성 | 201, 작성자 "유저1" — **사칭 성공** |
 | `username` 없이 작성 | 500 |
 | 없는 `username` 으로 작성 | 404 `해당 데이터가 존재하지 않습니다.` |
+
+#### 010 🔴 username 없이 글 작성하면 400 — 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/010) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/010)
+
+**무엇을** `username` 파라미터 없이 글을 작성하면 400 `400-1`, `username-NotBlank-must not be blank` 로 응답해야 한다는 테스트를 추가했습니다.
+
+**왜** 요청 파라미터 검증 실패는 클라이언트 잘못이므로 500 이 아니라 400 이어야 합니다. 요청 본문 검증 실패(`title-NotBlank-...`)와 같은 형식으로 응답하게 만들 것입니다.
+
+**확인** `./gradlew test` 실패 1개 (`글 작성, without username`). 파라미터 검증 실패 시 나는 `ConstraintViolationException` 을 처리하는 곳이 없어 그대로 터집니다. 실제 서버에서는 500 입니다(009 확인 결과).
