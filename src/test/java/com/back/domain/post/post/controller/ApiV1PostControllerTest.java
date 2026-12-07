@@ -175,6 +175,33 @@ public class ApiV1PostControllerTest {
                 .andExpect(jsonPath("$.msg").value("apiKey-NotBlank-must not be blank"));
     }
 
+    @Test
+    @DisplayName("글 작성, with wrong apiKey")
+    void t11() throws Exception {
+        // 길이 검증(30~50자)은 통과하지만 어떤 회원에게도 없는 apiKey
+        String wrongApiKey = "00000000-0000-0000-0000-000000000000";
+
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/api/v1/posts?apiKey=" + wrongApiKey)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostController.class))
+                .andExpect(handler().methodName("write"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("존재하지 않는 apiKey 입니다."));
+    }
+
 
     @Test
     @DisplayName("글 수정")

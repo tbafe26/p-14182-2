@@ -21,6 +21,7 @@
 | [`014`](https://github.com/tbafe26/p-14182-2/commit/014) | 11~12강 | 🟢 ServiceException 으로 인증 실패 응답 통일 | ServiceException, resultCode → 상태 코드 |
 | [`015`](https://github.com/tbafe26/p-14182-2/commit/015) | 13~14강 | 회원에 apiKey 추가 | apiKey, unique 제약 |
 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 15강 | 글 작성 인증을 apiKey 로 변경 | apiKey 인증 |
+| [`017`](https://github.com/tbafe26/p-14182-2/commit/017) | 15강 | 잘못된 apiKey 로 글 작성 테스트 추가 | 인증 실패 경로 테스트 |
 
 ## 단계별 상세
 
@@ -222,3 +223,12 @@ Member actor = memberService.findByApiKey(apiKey)
 **왜** 비밀번호가 요청마다 네트워크로 오가지 않고, 클라이언트도 비밀번호 대신 apiKey 만 저장하면 됩니다. apiKey 가 유출되는 것도 문제지만 비밀번호가 유출되는 것보다는 피해가 작습니다.
 
 **확인** `./gradlew test` 통과 (테스트 15개: 글 10, 댓글 5).
+
+#### 017 잘못된 apiKey 로 글 작성 테스트 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/017) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/017)
+
+**무엇을** 어떤 회원에게도 없는 apiKey(`00000000-0000-0000-0000-000000000000`)로 글을 작성하면 401 `401-1` 인지 검증하는 테스트를 추가했습니다.
+
+**왜** 성공 경로만 테스트하면 인증 검사가 빠져도 알아채지 못합니다. 인증 실패 경로도 테스트로 고정합니다. 길이 검증(30~50자)에 걸리지 않도록 UUID 형식의 값을 씁니다.
+
+**확인** `./gradlew test` 통과 (테스트 16개). 구현은 016 에 이미 있어서 추가하자마자 통과합니다.
