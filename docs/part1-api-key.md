@@ -18,6 +18,7 @@
 | [`011`](https://github.com/tbafe26/p-14182-2/commit/011) | 9강 | 🟢 요청 파라미터 검증 실패를 400 으로 응답 | ConstraintViolationException, 전역 예외 처리 |
 | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | 10강 | [실험] 비밀번호 확인 추가 — 실패 응답이 제각각 | 사칭 방지, 실패 응답 불일치 |
 | [`013`](https://github.com/tbafe26/p-14182-2/commit/013) | 11강 | 🔴 인증 실패는 401 로 통일 — 테스트 | 401, 실패 응답 통일 |
+| [`014`](https://github.com/tbafe26/p-14182-2/commit/014) | 11~12강 | 🟢 ServiceException 으로 인증 실패 응답 통일 | ServiceException, resultCode → 상태 코드 |
 
 ## 단계별 상세
 
@@ -169,3 +170,28 @@ private Member author;
 **왜** 인증 실패는 원인과 관계없이 같은 상태 코드(401), 같은 형식(`RsData`)으로 응답해야 클라이언트가 한 가지 방식으로 처리할 수 있습니다. `resultCode` 뒷자리로 원인은 구분합니다.
 
 **확인** `./gradlew test` 실패 2개. 없는 회원은 404, 틀린 비밀번호는 처리되지 않은 `IllegalArgumentException` 입니다.
+
+#### 014 🟢 ServiceException 으로 인증 실패 응답 통일
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/014) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/014)
+
+**무엇을** `resultCode` 와 `msg` 를 담는 `ServiceException` 을 만들고, 글 작성의 인증 실패를 이 예외로 바꿨습니다. 전역 핸들러는 예외의 `RsData` 를 그대로 응답하고, 상태 코드는 `resultCode` 앞자리로 설정합니다.
+
+```java
+Member actor = memberService.findByUsername(username)
+        .orElseThrow(() -> new ServiceException("401-1", "존재하지 않는 회원입니다."));
+if (!actor.getPassword().equals(password))
+        throw new ServiceException("401-2", "비밀번호가 일치하지 않습니다.");
+```
+
+```java
+@ExceptionHandler(ServiceException.class)
+public RsData<Void> handle(ServiceException ex, HttpServletResponse response) {
+    RsData<Void> rsData = ex.getRsData();
+    response.setStatus(rsData.statusCode());
+    return rsData;
+}
+```
+
+**왜** `IllegalArgumentException` 같은 기존 예외는 메시지만 담을 수 있습니다. `ServiceException` 은 결과 코드까지 담으므로, 예외를 던지는 곳에서 정한 코드와 메시지가 응답까지 그대로 전달됩니다. 예외 핸들러는 `ResponseAspect` 의 대상이 아니어서 `HttpServletResponse` 로 상태 코드를 직접 설정합니다.
+
+**확인** `./gradlew test` 통과 (테스트 17개).
