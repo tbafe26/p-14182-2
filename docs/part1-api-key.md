@@ -12,6 +12,7 @@
 | [`005`](https://github.com/tbafe26/p-14182-2/commit/005) | 5강 | 글/댓글에 작성자 연결 | @ManyToOne(LAZY) |
 | [`006`](https://github.com/tbafe26/p-14182-2/commit/006) | 6강 | 글 응답에 작성자 정보 추가 | DTO, 최소 공개 원칙 |
 | [`007`](https://github.com/tbafe26/p-14182-2/commit/007) | 6강 | 댓글 응답에 작성자와 글 번호 추가 | DTO, 최소 공개 원칙 |
+| [`008`](https://github.com/tbafe26/p-14182-2/commit/008) | 7~8강 | 테스트에 작성자 필드 검증 추가 | 응답 스펙을 테스트로 고정 |
 
 ## 단계별 상세
 
@@ -79,5 +80,19 @@ private Member author;
 **무엇을** `PostCommentDto` 에 `authorId`, `authorName`, `postId` 를 추가했습니다.
 
 **왜** 댓글만 따로 조회해도 누가 어느 글에 쓴 댓글인지 알 수 있게 합니다. 이때도 작성자나 글 객체를 통째로 넣지 않고 id 와 이름만 담습니다. 객체를 통째로 넣으면 글 안의 작성자, 그 작성자의 정보까지 응답이 불필요하게 커집니다.
+
+**확인** `./gradlew test` 통과 (테스트 14개).
+
+#### 008 테스트에 작성자 필드 검증 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/008) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/008)
+
+**무엇을** 글/댓글 조회·작성 테스트에 `authorId`, `authorName`, `postId` 검증을 추가했습니다.
+
+```java
+.andExpect(jsonPath("$.authorId").value(post.getAuthor().getId()))
+.andExpect(jsonPath("$.authorName").value(post.getAuthor().getName()))
+```
+
+**왜** 006~007 에서 응답 스펙이 바뀌었지만 테스트는 여전히 통과했습니다. 기존 테스트가 새 필드를 보지 않기 때문입니다. 스펙이 바뀌면 테스트도 바뀐 스펙을 고정해야, 나중에 필드가 빠지거나 값이 틀어졌을 때 알 수 있습니다.
 
 **확인** `./gradlew test` 통과 (테스트 14개).
