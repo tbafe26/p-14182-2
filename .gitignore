@@ -48,3 +48,8 @@ bin/
 /dist/
 /nbdist/
 /.nb-gradle/
+
+### H2 개발 DB 파일 ###
+db_dev.mv.db
+db_dev.trace.db
+db_dev.lock.db

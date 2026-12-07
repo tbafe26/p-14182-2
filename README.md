@@ -25,14 +25,21 @@
 | 언어 / 빌드 | Java 25, Gradle (Kotlin DSL, 래퍼 포함) |
 | 프레임워크 | Spring Boot 4.2.0, Spring Web MVC |
 | 편의 도구 | Lombok, Spring Boot DevTools |
-
-> 이후 단계에서 의존성이 늘어나면 이 표도 함께 갱신됩니다.
+| 데이터 | Spring Data JPA, H2 (개발용 파일 DB / 테스트용 메모리 DB), H2 콘솔 |
+| 검증 | Bean Validation |
+| 테스트 | JUnit 5, MockMvc |
+| API 문서 | SpringDoc OpenAPI 3.2.0 (Swagger UI) |
 
 실행:
 ```bash
-./gradlew bootRun    # 서버 실행 (기본 포트 8080)
-./gradlew test       # 테스트 실행
+./gradlew bootRun    # 서버 실행 (기본 포트 8080, dev 프로파일, 샘플 데이터 자동 생성)
+./gradlew test       # 테스트 실행 (test 프로파일, 메모리 DB)
 ```
+
+| 주소 | 설명 |
+|---|---|
+| http://localhost:8080/swagger-ui/index.html | API 문서 (Swagger UI) |
+| http://localhost:8080/h2-console | H2 콘솔 (개발 DB) |
 
 ## 커밋 따라가는 방법
 

@@ -7,6 +7,7 @@
 | 태그 | 강의 | 내용 | 핵심 개념 |
 |---|---|---|---|
 | [`002`](https://github.com/tbafe26/p-14182-2/commit/002) | 1강 | 스프링부트 프로젝트 생성 | Spring Initializr, Gradle 래퍼 |
+| [`003`](https://github.com/tbafe26/p-14182-2/commit/003) | 2강 | 글/댓글 REST API 추가 | REST API, `RsData`, 전역 예외 처리 |
 
 ## 단계별 상세
 
@@ -18,3 +19,20 @@
 **왜** 이후 모든 단계가 이 뼈대 위에 쌓입니다. 래퍼(`gradlew`)가 들어 있어 Gradle 을 따로 설치하지 않아도 같은 버전으로 빌드됩니다.
 
 **확인** `./gradlew test` 통과 (테스트 1개).
+
+#### 003 글/댓글 REST API 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/003) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/003)
+
+**무엇을** 인증·인가를 적용할 글/댓글 API 를 갖췄습니다.
+
+| 구분 | 내용 |
+|---|---|
+| 글 | `GET/POST /api/v1/posts`, `GET/PUT/DELETE /api/v1/posts/{id}` |
+| 댓글 | `GET/POST /api/v1/posts/{postId}/comments`, `GET/PUT/DELETE /api/v1/posts/{postId}/comments/{id}` |
+| 공통 응답 | `RsData(resultCode, msg, data)`, `resultCode` 앞자리가 HTTP 상태 코드 (`ResponseAspect`) |
+| 예외 처리 | `GlobalExceptionHandler`: 없는 데이터 404, 요청 본문 검증 실패 400 |
+| 기타 | 샘플 데이터(글 3, 댓글 5), SpringDoc, CORS, dev/test 프로파일 |
+
+**왜** 지금은 누구나 글을 쓰고 지울 수 있습니다. 이후 단계에서 이 API 에 "누가 요청했는지"를 붙여 나갑니다.
+
+**확인** `./gradlew test` 통과 (테스트 14개: 글 9, 댓글 5).
