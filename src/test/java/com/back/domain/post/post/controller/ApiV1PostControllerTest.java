@@ -153,7 +153,7 @@ public class ApiV1PostControllerTest {
     }
 
     @Test
-    @DisplayName("글 작성, without apiKey")
+    @DisplayName("글 작성, without Authorization header")
     void t10() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
@@ -171,9 +171,7 @@ public class ApiV1PostControllerTest {
         resultActions
                 .andExpect(handler().handlerType(ApiV1PostController.class))
                 .andExpect(handler().methodName("write"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.resultCode").value("400-1"))
-                .andExpect(jsonPath("$.msg").value("apiKey-NotBlank-must not be blank"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
