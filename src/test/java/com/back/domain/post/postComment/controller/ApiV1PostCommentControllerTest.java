@@ -102,10 +102,13 @@ public class ApiV1PostCommentControllerTest {
     void t3() throws Exception {
         int postId = 1;
         int id = 1;
+        // 1번 댓글의 작성자는 user1
+        Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/%d/comments/%d".formatted(postId, id))
+                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 
@@ -122,10 +125,13 @@ public class ApiV1PostCommentControllerTest {
     void t4() throws Exception {
         int postId = 1;
         int id = 1;
+        // 1번 댓글의 작성자는 user1
+        Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/%d/comments/%d".formatted(postId, id))
+                                .header("Authorization", "Bearer " + actor.getApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -179,5 +185,57 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(jsonPath("$.data.authorName").value(actor.getName()))
                 .andExpect(jsonPath("$.data.postId").value(postComment.getPost().getId()))
                 .andExpect(jsonPath("$.data.content").value("내용"));
+    }
+
+    @Test
+    @DisplayName("댓글 수정, 작성자가 아니면 403")
+    void t6() throws Exception {
+        int postId = 1;
+        int id = 1;
+        // 1번 댓글의 작성자는 user1 이므로 user2 는 수정할 수 없다
+        Member actor = memberService.findByUsername("user2").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        put("/api/v1/posts/%d/comments/%d".formatted(postId, id))
+                                .header("Authorization", "Bearer " + actor.getApiKey())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "content": "내용 new"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostCommentController.class))
+                .andExpect(handler().methodName("modify"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-1"))
+                .andExpect(jsonPath("$.msg").value("댓글 수정 권한이 없습니다."));
+    }
+
+    @Test
+    @DisplayName("댓글 삭제, 작성자가 아니면 403")
+    void t7() throws Exception {
+        int postId = 1;
+        int id = 1;
+        // 1번 댓글의 작성자는 user1 이므로 user2 는 삭제할 수 없다
+        Member actor = memberService.findByUsername("user2").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        delete("/api/v1/posts/%d/comments/%d".formatted(postId, id))
+                                .header("Authorization", "Bearer " + actor.getApiKey())
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostCommentController.class))
+                .andExpect(handler().methodName("delete"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-1"))
+                .andExpect(jsonPath("$.msg").value("댓글 삭제 권한이 없습니다."));
     }
 }
