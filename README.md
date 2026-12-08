@@ -4,7 +4,7 @@
 
 - 모든 커밋에는 `001`, `002` … 처럼 **순번 태그**가 붙어 있습니다.
 - 커밋 메세지에는 **무엇을 / 왜 / 확인** 이 적혀 있습니다.
-- 단계별 상세 기록은 파트별 문서에 있습니다.
+- 단원별 개념 설명과 커밋별 기록은 파트별 문서에 있습니다.
 
 ## 목차
 - [학습 흐름](#학습-흐름)
@@ -18,7 +18,8 @@
 | 파트 | 태그 | 무엇을 만드나 | 핵심 개념 | 상세 |
 |---|---|---|---|---|
 | 준비 | 001 | 저장소 준비 | 학습 기록의 틀 | - |
-| 1부 | 002 ~ 040 | 회원, 작성자, apiKey, 로그인, Authorization 헤더, 인가, `Rq` | 사칭, 401 vs 403, apiKey, Bearer, Hibernate 프록시, 요청 스코프 | [1부 문서](docs/part1-api-key.md) |
+| 1부 | 002 ~ 018 | 글/댓글 API, 회원과 작성자, 요청자 식별, API key | stateless, 사칭, 400 vs 401, `ServiceException`, DTO | [1부. API key 인증](docs/part1-api-key.md) |
+| 2부 | 019 ~ 040 | 회원가입·로그인, Authorization header, 쓰기 API 인증·인가, Request Scope | 409, Bearer, 401 vs 403, Hibernate proxy, scoped proxy | [2부. 로그인과 인가](docs/part2-login-authorization.md) |
 
 ## 기술 스택과 실행 방법
 
@@ -62,16 +63,16 @@
 
 ## 인증 방법 (현재)
 
-1. 로그인해서 apiKey 를 받습니다.
+1. 로그인해서 API key 를 받습니다.
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/members/login" -H "Content-Type: application/json" -d '{"username": "user1", "password": "1234"}'
 ```
 
-2. 글·댓글의 작성·수정·삭제 요청에 `Authorization: Bearer {apiKey}` 헤더를 붙입니다.
+2. 글·댓글의 작성·수정·삭제 요청에 `Authorization: Bearer {API key}` header 를 붙입니다.
 
 ```bash
-curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer 받은apiKey" -H "Content-Type: application/json" -d '{"title": "제목", "content": "내용"}'
+curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API key}" -H "Content-Type: application/json" -d '{"title": "제목", "content": "내용"}'
 ```
 
 - 샘플 회원: `system`, `admin`, `user1`, `user2`, `user3` (비밀번호 모두 `1234`). 회원가입은 `POST /api/v1/members`.
@@ -79,9 +80,9 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer 받�
 
 | 상황 | 응답 |
 |---|---|
-| Authorization 헤더 없음 | 401 `401-1` `Authorization 헤더가 존재하지 않습니다.` |
+| Authorization header 없음 | 401 `401-1` `Authorization 헤더가 존재하지 않습니다.` |
 | `Bearer ` 형식이 아님 | 401 `401-2` `Authorization 헤더가 Bearer 형식이 아닙니다.` |
-| 존재하지 않는 apiKey | 401 `401-3` `API 키가 유효하지 않습니다.` |
+| 존재하지 않는 API key | 401 `401-3` `API 키가 유효하지 않습니다.` |
 | 작성자가 아닌데 수정·삭제 | 403 `403-1` `글 수정 권한이 없습니다.` 등 |
 
 ## 문제 추적
@@ -90,18 +91,19 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer 받�
 
 | 문제 | 드러난 곳 | 해결 |
 |---|---|---|
-| 누구나 다른 회원을 사칭할 수 있다 | [`009`](https://github.com/tbafe26/p-14182-2/commit/009) | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) 비밀번호 확인 → [`016`](https://github.com/tbafe26/p-14182-2/commit/016) apiKey |
+| 누구나 다른 회원을 사칭할 수 있다 | [`009`](https://github.com/tbafe26/p-14182-2/commit/009) | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) 비밀번호 확인 → [`016`](https://github.com/tbafe26/p-14182-2/commit/016) API key |
 | 파라미터 검증 실패가 500 이다 | [`009`](https://github.com/tbafe26/p-14182-2/commit/009) | [`011`](https://github.com/tbafe26/p-14182-2/commit/011) `ConstraintViolationException` 처리 |
 | 인증 실패 응답이 제각각이다 (404, 500) | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | [`014`](https://github.com/tbafe26/p-14182-2/commit/014) `ServiceException` 으로 401 통일 |
-| 요청마다 username/password 를 보내야 한다 | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) apiKey 로 대체 |
-| 클라이언트가 username/password 를 저장해야 한다 | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) apiKey 만 저장 |
-| apiKey 도 유출되면 사칭할 수 있다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 탈취가 어려워진 것은 아니고, 유출 시 피해가 비밀번호보다 작을 뿐 |
-| apiKey 는 외워서 쓰기 어렵다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) 로그인하면 apiKey 를 돌려받음 |
+| 요청마다 username/password 를 보내야 한다 | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) API key 로 대체 |
+| 클라이언트가 username/password 를 저장해야 한다 | [`012`](https://github.com/tbafe26/p-14182-2/commit/012) | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) API key 만 저장 |
+| API key 도 유출되면 사칭할 수 있다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 탈취가 어려워진 것은 아니고, 유출 시 피해가 비밀번호보다 작을 뿐 |
+| API key 는 외워서 쓰기 어렵다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) 로그인하면 API key 를 돌려받음 |
 | 글 수정·삭제, 댓글 작성은 아직 인증이 없다 | [`018`](https://github.com/tbafe26/p-14182-2/commit/018) | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) ~ [`036`](https://github.com/tbafe26/p-14182-2/commit/036) 인증과 작성자 확인(인가) 추가 |
-| apiKey 가 URL 에 드러난다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`027`](https://github.com/tbafe26/p-14182-2/commit/027) `Authorization: Bearer` 헤더로 전달 |
-| 프록시 작성자와 비교하면 `equals` 가 틀릴 수 있다 | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) 프록시의 실제 클래스와 식별자로 비교 |
-| 헤더 누락이 400 이고 인증 실패 이유가 구분되지 않는다 | [`029`](https://github.com/tbafe26/p-14182-2/commit/029) | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) 401-1 / 401-2 / 401-3 으로 구분 |
+| API key 가 URL 에 드러난다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`027`](https://github.com/tbafe26/p-14182-2/commit/027) `Authorization: Bearer` header 로 전달 |
+| 다른 Persistence Context 의 엔티티와 proxy 를 비교하면 `equals` 가 틀린다 | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) proxy 의 실제 클래스와 id 로 비교 |
+| header 누락이 400 이고 인증 실패 이유가 구분되지 않는다 | [`029`](https://github.com/tbafe26/p-14182-2/commit/029) | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) 401-1 / 401-2 / 401-3 으로 구분 |
 | 컨트롤러마다 인증 코드가 반복된다 | [`036`](https://github.com/tbafe26/p-14182-2/commit/036) | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) `rq.getActor()` 로 모음 |
 | 인증이 필요한 메서드마다 `rq.getActor()` 를 직접 불러야 한다 | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | 남음 — 빠뜨리면 그 API 는 인증 없이 열린다 |
 | 비밀번호를 평문으로 저장·비교한다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | 남음 |
-| apiKey 가 만료되지 않는다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 유출되면 계속 쓸 수 있다 |
+| API key 가 만료되지 않는다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 유출되면 계속 쓸 수 있다 |
+| 동시 가입 시 unique 제약 위반이 500 으로 나간다 | [`022`](https://github.com/tbafe26/p-14182-2/commit/022) | 남음 — `DataIntegrityViolationException` 처리 없음 |
