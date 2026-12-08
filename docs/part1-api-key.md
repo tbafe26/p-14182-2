@@ -23,6 +23,28 @@
 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 15강 | 글 작성 인증을 apiKey 로 변경 | apiKey 인증 |
 | [`017`](https://github.com/tbafe26/p-14182-2/commit/017) | 15강 | 잘못된 apiKey 로 글 작성 테스트 추가 | 인증 실패 경로 테스트 |
 | [`018`](https://github.com/tbafe26/p-14182-2/commit/018) | 16~17강 | 1~17강 정리: 문제 추적 표와 apiKey 의 한계 | 인증 정보, apiKey 의 한계 |
+| [`019`](https://github.com/tbafe26/p-14182-2/commit/019) | 18강 | 🔴 회원가입 테스트 | TDD, 응답 스펙 먼저 |
+| [`020`](https://github.com/tbafe26/p-14182-2/commit/020) | 18강 | 🟢 회원가입 구현 | `MemberDto`, 409 Conflict |
+| [`021`](https://github.com/tbafe26/p-14182-2/commit/021) | 18강 | 이미 있는 아이디로 회원가입하면 409 테스트 추가 | 리팩토링 전 안전망 |
+| [`022`](https://github.com/tbafe26/p-14182-2/commit/022) | 19강 | 🔵 아이디 중복 확인을 `MemberService.join` 으로 이동 | 규칙은 서비스에 |
+| [`023`](https://github.com/tbafe26/p-14182-2/commit/023) | 20강 | 🔴 로그인 테스트 | 로그인 응답 스펙 |
+| [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | 20강 | 🟢 로그인 구현 | 로그인 → apiKey 발급 |
+| [`025`](https://github.com/tbafe26/p-14182-2/commit/025) | 20강 | 로그인 실패 테스트 추가 | 401-1 / 401-2 |
+| [`026`](https://github.com/tbafe26/p-14182-2/commit/026) | 23강 | 🔴 글 작성 apiKey 를 Authorization 헤더로 보내는 테스트 | `Authorization: Bearer` |
+| [`027`](https://github.com/tbafe26/p-14182-2/commit/027) | 23강 | 🟢 글 작성 apiKey 를 Authorization 헤더에서 읽기 | `@RequestHeader` |
+| [`028`](https://github.com/tbafe26/p-14182-2/commit/028) | 25강 | 🔴 Authorization 헤더가 없으면 400-1 응답 테스트 | 실패 응답 형식 통일 |
+| [`029`](https://github.com/tbafe26/p-14182-2/commit/029) | 25강 | 🟢 `MissingRequestHeaderException` 을 400-1 로 처리 | 전역 예외 처리 |
+| [`030`](https://github.com/tbafe26/p-14182-2/commit/030) | 27강 | 🔴 남의 글을 수정하면 403 테스트 | 인가, 403 |
+| [`031`](https://github.com/tbafe26/p-14182-2/commit/031) | 27강 | 🟢 글 수정 인증·인가, `BaseEntity.equals` 프록시 대응 | 인증 vs 인가, Hibernate 프록시 |
+| [`032`](https://github.com/tbafe26/p-14182-2/commit/032) | 28강 | 🔴 남의 글을 삭제하면 403 테스트 | 인가 |
+| [`033`](https://github.com/tbafe26/p-14182-2/commit/033) | 28강 | 🟢 글 삭제 인증·인가 | 인가 |
+| [`034`](https://github.com/tbafe26/p-14182-2/commit/034) | 29강 | 댓글 작성자를 인증된 회원으로 변경 | 임시 코드 제거 |
+| [`035`](https://github.com/tbafe26/p-14182-2/commit/035) | 30강 | 🔴 남의 댓글을 수정·삭제하면 403 테스트 | 인가 |
+| [`036`](https://github.com/tbafe26/p-14182-2/commit/036) | 30강 | 🟢 댓글 수정·삭제 인증·인가 | 인가 |
+| [`037`](https://github.com/tbafe26/p-14182-2/commit/037) | 31~32강 | `Rq` 를 `@RequestScope` 빈으로 추가 | 요청 스코프, 스코프 프록시 |
+| [`038`](https://github.com/tbafe26/p-14182-2/commit/038) | 33강 | 🔴 인증 실패 응답을 401-1/401-2/401-3 으로 나누는 테스트 | 400 vs 401 |
+| [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | 33강 | 🟢 컨트롤러의 인증 코드를 `rq.getActor()` 로 모음 | 중복 제거 |
+| [`040`](https://github.com/tbafe26/p-14182-2/commit/040) | 34강 | 18~34강 정리: 문제 추적 표와 `Rq` 의 역할 | `Rq` 의 한계 |
 
 ## 단계별 상세
 
@@ -248,3 +270,264 @@ Member actor = memberService.findByApiKey(apiKey)
 - apiKey 는 외워서 쓰기 어렵습니다. 다음 단계에서는 username/password 로 **로그인**하면 apiKey 를 돌려받는 구조로 바꿉니다.
 
 **확인** 코드 변경 없음. `./gradlew test` 통과 (테스트 16개).
+
+#### 019 🔴 회원가입 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/019) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/019)
+
+**무엇을** `POST /api/v1/members` 로 회원가입하면 201 `201-1` 과 회원 정보(id, 생성·수정일, 이름)를 돌려줘야 한다는 테스트를 추가했습니다. 컨트롤러는 빈 껍데기만 만들었습니다.
+
+**왜** apiKey 를 외워서 쓰지 않으려면 로그인이 필요하고, 로그인하려면 먼저 회원가입이 필요합니다.
+
+**확인** `./gradlew test` 실패 1개 (회원가입).
+
+#### 020 🟢 회원가입 구현
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/020) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/020)
+
+**무엇을** 회원가입 API 와 응답용 `MemberDto(id, createDate, modifyDate, name)` 를 만들었습니다. 이미 있는 아이디면 409 `409-1` `이미 존재하는 아이디입니다.` 입니다.
+
+**왜** 엔티티를 그대로 내보내면 password, apiKey 까지 응답에 실립니다. 필요한 필드만 담은 DTO 로 응답합니다. 아이디 중복은 요청이 틀린 것(400)이 아니라 현재 상태와 충돌하는 것이라 409 를 씁니다.
+
+**확인** `./gradlew test` 통과 (테스트 17개).
+
+#### 021 이미 있는 아이디로 회원가입하면 409 테스트 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/021) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/021)
+
+**무엇을** user1 로 다시 가입하면 409 `409-1` 이고 회원 수가 그대로인지 검증하는 테스트를 추가했습니다.
+
+**왜** 다음 커밋에서 중복 확인 코드의 위치를 옮깁니다. 옮긴 뒤에도 동작이 같다는 것을 이 테스트가 지켜 줍니다.
+
+**확인** `./gradlew test` 통과 (테스트 18개).
+
+#### 022 🔵 아이디 중복 확인을 MemberService.join 으로 이동
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/022) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/022)
+
+**무엇을** 컨트롤러에 있던 중복 확인을 `MemberService.join` 시작 부분으로 옮겼습니다.
+
+```java
+public Member join(String username, String password, String nickname) {
+    findByUsername(username)
+            .ifPresent(_ -> {
+                throw new ServiceException("409-1", "이미 존재하는 아이디입니다.");
+            });
+    ...
+}
+```
+
+**왜** "아이디는 중복될 수 없다"는 가입 규칙입니다. 서비스에 두면 API 가 아닌 경로(샘플 데이터 생성 등)로 가입해도 같은 규칙이 적용됩니다.
+
+**확인** `./gradlew test` 통과 (테스트 18개, 021 테스트 포함).
+
+#### 023 🔴 로그인 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/023) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/023)
+
+**무엇을** `POST /api/v1/members/login` 으로 로그인하면 200 `200-1` 과 함께 `data.item`(회원 정보), `data.apiKey` 를 돌려줘야 한다는 테스트를 추가했습니다.
+
+**왜** 사람이 외우는 것은 username/password 이고, 요청마다 보내는 것은 apiKey 입니다. 로그인은 둘을 이어 주는 창구입니다.
+
+**확인** `./gradlew test` 실패 1개 (로그인).
+
+#### 024 🟢 로그인 구현
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/024) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/024)
+
+**무엇을** 로그인 API 를 만들었습니다. 응답은 `MemberLoginResBody(item, apiKey)` 입니다.
+
+| 상황 | 응답 |
+|---|---|
+| 성공 | 200 `200-1` `{이름}님 환영합니다.` + item, apiKey |
+| 없는 아이디 | 401 `401-1` `존재하지 않는 아이디입니다.` |
+| 틀린 비밀번호 | 401 `401-2` `비밀번호가 일치하지 않습니다.` |
+
+**왜** 클라이언트는 로그인 응답의 apiKey 를 저장해 두고 이후 요청에 씁니다. 비밀번호는 로그인할 때 한 번만 오갑니다.
+
+**확인** `./gradlew test` 통과 (테스트 19개).
+
+#### 025 로그인 실패 테스트 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/025) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/025)
+
+**무엇을** 없는 아이디(401-1), 틀린 비밀번호(401-2) 테스트 2개를 추가했습니다.
+
+**왜** 성공 경로만으로는 실패 응답이 스펙대로인지 알 수 없습니다.
+
+**확인** `./gradlew test` 통과 (테스트 21개).
+
+#### 026 🔴 글 작성 apiKey 를 Authorization 헤더로 보내는 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/026) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/026)
+
+**무엇을** 글 작성 테스트(정상, 잘못된 apiKey)가 apiKey 를 `?apiKey=` 대신 `Authorization: Bearer {apiKey}` 헤더로 보내도록 바꿨습니다.
+
+**왜** URL 은 서버 접근 로그, 브라우저 기록, 프록시 로그에 그대로 남습니다. 인증 정보는 헤더로 보내는 것이 관례이고, `Bearer` 는 "이 값을 가진 사람을 인증해 달라"는 표준 형식입니다.
+
+**확인** `./gradlew test` 실패 2개 (헤더로 보낸 글 작성 2개).
+
+#### 027 🟢 글 작성 apiKey 를 Authorization 헤더에서 읽기
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/027) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/027)
+
+**무엇을** 글 작성이 `@RequestHeader("Authorization")` 로 값을 받아 `Bearer ` 를 떼고 apiKey 로 씁니다. 헤더가 없는 경우의 테스트는 일단 상태 코드 400 만 확인합니다.
+
+```java
+@NotBlank @Size(min = 30, max = 50) @RequestHeader("Authorization") String authorization
+...
+String apiKey = authorization.replace("Bearer ", "");
+```
+
+**왜** 테스트가 정한 대로 헤더에서 인증 정보를 읽습니다. 헤더가 없으면 스프링이 `MissingRequestHeaderException` 을 던지는데, 그 응답 형식은 다음 커밋에서 맞춥니다.
+
+**확인** `./gradlew test` 통과 (테스트 21개).
+
+#### 028 🔴 Authorization 헤더가 없으면 400-1 응답 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/028) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/028)
+
+**무엇을** 헤더 없는 글 작성 테스트가 RsData 형식(`400-1`, `Authorization-NotBlank-...`)까지 검증하도록 강화했습니다.
+
+**왜** 지금은 스프링 기본 처리라 상태 코드만 400 이고 본문이 비어 있습니다. 다른 검증 실패와 응답 형식이 달라집니다.
+
+**확인** `./gradlew test` 실패 1개 (헤더 없는 글 작성).
+
+#### 029 🟢 MissingRequestHeaderException 을 400-1 로 처리
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/029) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/029)
+
+**무엇을** `GlobalExceptionHandler` 에 `MissingRequestHeaderException` 처리를 추가했습니다. 응답은 400 `400-1` `{헤더명}-NotBlank-{메시지}` 입니다.
+
+**왜** 실패 응답 형식이 하나여야 클라이언트가 한 가지 방식으로 처리할 수 있습니다.
+
+**확인** `./gradlew test` 통과 (테스트 21개).
+
+#### 030 🔴 남의 글을 수정하면 403 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/030) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/030)
+
+**무엇을** user2 가 user1 의 1번 글을 수정하면 403 `403-1` `글 수정 권한이 없습니다.` 여야 한다는 테스트를 추가했습니다. 기존 글 수정 테스트는 작성자 user1 의 헤더를 보냅니다.
+
+**왜** 지금은 누구나, 인증 없이도 아무 글이나 수정할 수 있습니다.
+
+**확인** `./gradlew test` 실패 1개 (남의 글 수정).
+
+#### 031 🟢 글 수정 인증·인가, BaseEntity.equals 를 프록시에서도 동작하게 수정
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/031) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/031)
+
+**무엇을** 글 수정이 헤더로 회원을 확인(인증)하고, 작성자가 아니면 403 을 돌려줍니다(인가). 그리고 `BaseEntity.equals` 를 Hibernate 프록시에서도 맞게 동작하도록 바꿨습니다.
+
+```java
+if (!actor.equals(post.getAuthor()))
+    throw new ServiceException("403-1", "글 수정 권한이 없습니다.");
+```
+
+| 구분 | 질문 | 실패하면 |
+|---|---|---|
+| 인증 | 요청한 사람이 누구인가 | 401 |
+| 인가 | 그 사람이 이 일을 해도 되는가 | 403 |
+
+**왜** `post.getAuthor()` 는 지연 로딩이라 실제 `Member` 가 아니라 그 하위 클래스인 프록시일 수 있습니다. 프록시는 `getClass()` 가 다르고, 프록시 객체의 `id` 필드는 채워져 있지 않습니다. 기존 `equals`(`getClass()` 비교 + `id` 필드 직접 비교)로는 본인을 남으로 판단할 수 있습니다. 그래서 프록시면 초기화 없이 실제 클래스와 식별자를 꺼내 비교합니다.
+
+**확인** `./gradlew test` 통과 (테스트 22개).
+
+#### 032 🔴 남의 글을 삭제하면 403 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/032) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/032)
+
+**무엇을** user2 가 user1 의 1번 글을 삭제하면 403 `403-1` `글 삭제 권한이 없습니다.` 여야 한다는 테스트를 추가했습니다. 기존 글 삭제 테스트는 작성자 user1 의 헤더를 보냅니다.
+
+**왜** 지금은 누구나 아무 글이나 삭제할 수 있습니다.
+
+**확인** `./gradlew test` 실패 1개 (남의 글 삭제).
+
+#### 033 🟢 글 삭제 인증·인가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/033) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/033)
+
+**무엇을** 글 삭제에도 수정과 같은 인증·인가를 넣었습니다.
+
+**왜** 수정과 마찬가지로 삭제도 작성자 본인만 할 수 있어야 합니다.
+
+**확인** `./gradlew test` 통과 (테스트 23개).
+
+#### 034 댓글 작성자를 인증된 회원으로 변경
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/034) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/034)
+
+**무엇을** 005 에서 임시로 user1 로 고정했던 댓글 작성자를, 헤더의 apiKey 로 찾은 회원으로 바꿨습니다. 테스트는 user2 로 작성해서 작성자가 user2 인지 확인합니다.
+
+**왜** user1 로 테스트하면 고정 코드가 남아 있어도 통과합니다. 다른 회원으로 작성해야 실제로 요청한 회원이 기록되는지 알 수 있습니다.
+
+**확인** `./gradlew test` 통과 (테스트 23개).
+
+#### 035 🔴 남의 댓글을 수정·삭제하면 403 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/035) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/035)
+
+**무엇을** user2 가 user1 의 1번 댓글을 수정·삭제하면 403 `403-1` 이어야 한다는 테스트 2개를 추가했습니다. 기존 댓글 수정·삭제 테스트는 작성자 user1 의 헤더를 보냅니다.
+
+**왜** 댓글도 글처럼 작성자 본인만 수정·삭제할 수 있어야 합니다.
+
+**확인** `./gradlew test` 실패 2개 (남의 댓글 수정, 삭제).
+
+#### 036 🟢 댓글 수정·삭제 인증·인가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/036) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/036)
+
+**무엇을** 댓글 수정·삭제에 인증·인가를 넣었습니다. 메시지는 `댓글 수정 권한이 없습니다.`, `댓글 삭제 권한이 없습니다.` 입니다.
+
+**왜** 이로써 쓰기 API 6개(글·댓글의 작성·수정·삭제)가 모두 인증을 거칩니다. 대신 같은 인증 코드가 6군데에 반복됩니다.
+
+**확인** `./gradlew test` 통과 (테스트 25개).
+
+#### 037 Rq 를 @RequestScope 빈으로 추가
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/037) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/037)
+
+**무엇을** 현재 요청의 `Authorization` 헤더로 회원을 찾는 `Rq.getActor()` 를 만들었습니다. 아직 컨트롤러에서 쓰지는 않습니다.
+
+```java
+@Component
+@RequestScope
+@RequiredArgsConstructor
+public class Rq {
+    private final MemberService memberService;
+    private final HttpServletRequest req;
+
+    public Member getActor() { ... }
+}
+```
+
+| 상황 | 응답 |
+|---|---|
+| 헤더 없음 | 401 `401-1` `Authorization 헤더가 존재하지 않습니다.` |
+| `Bearer ` 로 시작하지 않음 | 401 `401-2` `Authorization 헤더가 Bearer 형식이 아닙니다.` |
+| 없는 apiKey | 401 `401-3` `API 키가 유효하지 않습니다.` |
+
+**왜** 반복되는 인증 코드를 한곳에 모으기 위한 준비입니다. `@RequestScope` 빈은 요청마다 새로 만들어집니다. 싱글톤인 컨트롤러에는 프록시가 주입되고, 메서드를 부를 때마다 현재 요청의 `Rq` 로 위임됩니다. 주입받은 `HttpServletRequest` 도 같은 방식의 프록시라 현재 요청을 가리킵니다.
+
+**확인** `./gradlew test` 통과 (테스트 25개).
+
+#### 038 🔴 인증 실패 응답을 401-1/401-2/401-3 으로 나누는 테스트
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/038) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/038)
+
+**무엇을** 글 작성 테스트의 기대값을 바꿨습니다. 헤더 없음은 400 `400-1` 에서 401 `401-1` 로, 없는 apiKey 는 `401-1` 에서 `401-3` 으로 바꾸고, Bearer 형식이 아닌 경우(401-2) 테스트를 추가했습니다.
+
+**왜** 헤더가 없다는 것은 입력 형식이 틀린 것이 아니라 "누구인지 알 수 없다"는 뜻이라 401 이 맞습니다. 실패 이유를 나눠 두면 클라이언트가 다시 로그인할지, 요청 형식을 고칠지 판단할 수 있습니다.
+
+**확인** `./gradlew test` 실패 3개 (인증 실패 응답 3개).
+
+#### 039 🟢 컨트롤러의 인증 코드를 rq.getActor() 로 모음
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/039) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/039)
+
+**무엇을** 글·댓글 컨트롤러에서 헤더 파라미터와 apiKey 조회 코드를 지우고 `rq.getActor()` 한 줄로 바꿨습니다. 컨트롤러는 `MemberService` 대신 `Rq` 를 주입받습니다.
+
+```java
+Member actor = rq.getActor();
+```
+
+**왜** 같은 코드가 6군데에 있으면 규칙을 바꿀 때 모두 고쳐야 하고, 하나만 빠뜨려도 응답이 달라집니다. 이제 인증 규칙은 `Rq` 한곳에만 있습니다. 헤더를 `@RequestHeader` 로 받지 않으니 029 의 `MissingRequestHeaderException` 처리는 이 API 들에서는 더 이상 쓰이지 않습니다(다른 필수 헤더를 위해 남겨 둠).
+
+**확인** `./gradlew test` 통과 (테스트 26개: 회원 5, 글 14, 댓글 7).
+
+#### 040 18~34강 정리: 문제 추적 표와 Rq 의 역할
+[이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/040) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/040)
+
+**무엇을** README 의 "인증 방법 (현재)"와 "문제 추적" 표를 갱신했습니다. 코드 변경은 없습니다.
+
+**정리**
+
+- 로그인(024)으로 username/password 를 apiKey 로 바꿔 받습니다. 비밀번호는 로그인할 때만 오갑니다.
+- apiKey 는 URL 이 아니라 `Authorization: Bearer` 헤더로 보냅니다(027).
+- 인증(누구인가, 401)과 인가(해도 되는가, 403)는 다른 질문입니다. 인가는 인증된 회원과 작성자를 비교하는데, 지연 로딩 프록시 때문에 `equals` 를 프록시에 맞게 고쳐야 했습니다(031).
+- `Rq` 는 컨트롤러마다 반복되던 인증 코드를 모은 것입니다(039). 인증 방식 자체가 바뀐 것은 아닙니다.
+- 남은 한계
+  - 인증이 필요한 메서드마다 `rq.getActor()` 를 직접 불러야 합니다. 빠뜨리면 그 API 는 인증 없이 열립니다.
+  - 비밀번호를 평문으로 저장하고 문자열로 비교합니다.
+  - apiKey 는 만료되지 않습니다. 한 번 유출되면 계속 쓸 수 있습니다.
+
+**확인** 코드 변경 없음. `./gradlew test` 통과 (테스트 26개).
