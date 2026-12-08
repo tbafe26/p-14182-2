@@ -43,7 +43,8 @@ public class ApiV1PostControllerTest {
 
         ResultActions resultActions = mvc
                 .perform(
-                        post("/api/v1/posts?apiKey=" + actorApiKey)
+                        post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -183,7 +184,8 @@ public class ApiV1PostControllerTest {
 
         ResultActions resultActions = mvc
                 .perform(
-                        post("/api/v1/posts?apiKey=" + wrongApiKey)
+                        post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + wrongApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
