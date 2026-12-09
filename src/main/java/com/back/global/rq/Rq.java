@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
+import java.util.Optional;
 
 // 싱글톤 빈.
 // 주입받는 HttpServletRequest·HttpServletResponse 가 proxy 라서, 메서드를 부를 때마다 현재 요청의 객체로 위임된다.
@@ -35,14 +36,7 @@ public class Rq {
             apiKey = headerAuthorization.substring("Bearer ".length()).trim();
         } else {
             // 헤더가 없으면 브라우저가 자동으로 보낸 쿠키를 본다 (웹)
-            // 쿠키가 하나도 없으면 getCookies() 는 빈 배열이 아니라 null 을 준다
-            apiKey = req.getCookies() == null ?
-                    "" :
-                    Arrays.stream(req.getCookies())
-                            .filter(cookie -> "apiKey".equals(cookie.getName()))
-                            .map(Cookie::getValue)
-                            .findFirst()
-                            .orElse("");
+            apiKey = getCookieValue("apiKey", "");
         }
 
         if (apiKey.isBlank())
@@ -50,6 +44,17 @@ public class Rq {
 
         return memberService.findByApiKey(apiKey)
                 .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+    }
+
+    // 이름이 name 인 쿠키 값, 없거나 비어 있으면 defaultValue
+    private String getCookieValue(String name, String defaultValue) {
+        // 쿠키가 하나도 없으면 getCookies() 는 빈 배열이 아니라 null 을 준다
+        return Arrays.stream(Optional.ofNullable(req.getCookies()).orElse(new Cookie[0]))
+                .filter(cookie -> name.equals(cookie.getName()))
+                .map(Cookie::getValue)
+                .filter(value -> value != null && !value.isBlank())
+                .findFirst()
+                .orElse(defaultValue);
     }
 
     // 응답에 Set-Cookie 헤더를 붙인다
