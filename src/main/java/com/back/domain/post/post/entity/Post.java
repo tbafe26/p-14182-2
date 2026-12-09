@@ -2,6 +2,7 @@ package com.back.domain.post.post.entity;
 
 import com.back.domain.member.member.entity.Member;
 import com.back.domain.post.postComment.entity.PostComment;
+import com.back.global.exception.ServiceException;
 import com.back.global.jpa.entity.BaseEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
@@ -58,5 +59,16 @@ public class Post extends BaseEntity {
         if (postComment == null) return false;
 
         return comments.remove(postComment);
+    }
+
+    // 작성자 본인만 수정할 수 있다는 규칙은 글이 스스로 확인한다
+    public void checkActorCanModify(Member actor) {
+        if (!actor.equals(author))
+            throw new ServiceException("403-1", "글 수정 권한이 없습니다.");
+    }
+
+    public void checkActorCanDelete(Member actor) {
+        if (!actor.equals(author))
+            throw new ServiceException("403-1", "글 삭제 권한이 없습니다.");
     }
 }
