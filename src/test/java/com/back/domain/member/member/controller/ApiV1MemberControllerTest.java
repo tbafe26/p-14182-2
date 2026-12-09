@@ -217,6 +217,49 @@ public class ApiV1MemberControllerTest {
                 .andExpect(handler().handlerType(ApiV1MemberController.class))
                 .andExpect(handler().methodName("me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.resultCode").value("401-1"));
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
+    }
+
+    @Test
+    @DisplayName("내 정보, apiKey 쿠키로 인증")
+    void t8() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        // Authorization 헤더 없이 쿠키만 보낸다 (브라우저가 자동으로 보내는 경우)
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .cookie(new Cookie("apiKey", actor.getApiKey()))
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1MemberController.class))
+                .andExpect(handler().methodName("me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultCode").value("200-1"))
+                .andExpect(jsonPath("$.msg").value("%s님의 정보입니다.".formatted(actor.getName())))
+                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(jsonPath("$.data.name").value(actor.getName()));
+    }
+
+    @Test
+    @DisplayName("내 정보, Authorization 헤더와 apiKey 쿠키가 둘 다 있으면 헤더가 우선")
+    void t9() throws Exception {
+        Member headerActor = memberService.findByUsername("user1").get();
+        Member cookieActor = memberService.findByUsername("user2").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + headerActor.getApiKey())
+                                .cookie(new Cookie("apiKey", cookieActor.getApiKey()))
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(headerActor.getId()));
     }
 }
