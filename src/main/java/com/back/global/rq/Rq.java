@@ -3,18 +3,21 @@ package com.back.global.rq;
 import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.service.MemberService;
 import com.back.global.exception.ServiceException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 // 싱글톤 빈.
-// 주입받는 HttpServletRequest 가 proxy 라서, 메서드를 부를 때마다 현재 요청의 request 로 위임된다.
+// 주입받는 HttpServletRequest·HttpServletResponse 가 proxy 라서, 메서드를 부를 때마다 현재 요청의 객체로 위임된다.
 // 요청별 값을 필드에 저장하지 않으므로 Rq 자체는 요청마다 만들 필요가 없다.
 @Component
 @RequiredArgsConstructor
 public class Rq {
     private final MemberService memberService;
     private final HttpServletRequest req;
+    private final HttpServletResponse resp;
 
     // Authorization: Bearer {apiKey} 헤더로 현재 요청을 보낸 회원을 찾는다
     public Member getActor() {
@@ -30,5 +33,10 @@ public class Rq {
 
         return memberService.findByApiKey(apiKey)
                 .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+    }
+
+    // 응답에 Set-Cookie 헤더를 붙인다
+    public void setCookie(String name, String value) {
+        resp.addCookie(new Cookie(name, value));
     }
 }
