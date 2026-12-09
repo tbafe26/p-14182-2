@@ -188,7 +188,7 @@ public class ApiV1PostCommentControllerTest {
     }
 
     @Test
-    @DisplayName("댓글 수정, 작성자가 아니면 403")
+    @DisplayName("댓글 수정, 작성자가 아니면 403-1")
     void t6() throws Exception {
         int postId = 1;
         int id = 1;
@@ -213,11 +213,11 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(handler().methodName("modify"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("댓글 수정 권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("%d번 댓글 수정 권한이 없습니다.".formatted(id)));
     }
 
     @Test
-    @DisplayName("댓글 삭제, 작성자가 아니면 403")
+    @DisplayName("댓글 삭제, 작성자가 아니면 403-2")
     void t7() throws Exception {
         int postId = 1;
         int id = 1;
@@ -235,7 +235,7 @@ public class ApiV1PostCommentControllerTest {
                 .andExpect(handler().handlerType(ApiV1PostCommentController.class))
                 .andExpect(handler().methodName("delete"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("댓글 삭제 권한이 없습니다."));
+                .andExpect(jsonPath("$.resultCode").value("403-2"))
+                .andExpect(jsonPath("$.msg").value("%d번 댓글 삭제 권한이 없습니다.".formatted(id)));
     }
 }

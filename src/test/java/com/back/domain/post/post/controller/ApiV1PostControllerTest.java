@@ -262,7 +262,7 @@ public class ApiV1PostControllerTest {
     }
 
     @Test
-    @DisplayName("글 수정, 작성자가 아니면 403")
+    @DisplayName("글 수정, 작성자가 아니면 403-1")
     void t12() throws Exception {
         int id = 1;
         // 1번 글의 작성자는 user1 이므로 user2 는 수정할 수 없다
@@ -287,7 +287,7 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().methodName("modify"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("글 수정 권한이 없습니다."));
+                .andExpect(jsonPath("$.msg").value("%d번 글 수정 권한이 없습니다.".formatted(id)));
     }
 
     @Test
@@ -313,7 +313,7 @@ public class ApiV1PostControllerTest {
     }
 
     @Test
-    @DisplayName("글 삭제, 작성자가 아니면 403")
+    @DisplayName("글 삭제, 작성자가 아니면 403-2")
     void t13() throws Exception {
         int id = 1;
         // 1번 글의 작성자는 user1 이므로 user2 는 삭제할 수 없다
@@ -330,8 +330,8 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().handlerType(ApiV1PostController.class))
                 .andExpect(handler().methodName("delete"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.resultCode").value("403-1"))
-                .andExpect(jsonPath("$.msg").value("글 삭제 권한이 없습니다."));
+                .andExpect(jsonPath("$.resultCode").value("403-2"))
+                .andExpect(jsonPath("$.msg").value("%d번 글 삭제 권한이 없습니다.".formatted(id)));
     }
 
 
