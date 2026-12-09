@@ -37,6 +37,12 @@ public class Rq {
 
     // 응답에 Set-Cookie 헤더를 붙인다
     public void setCookie(String name, String value) {
-        resp.addCookie(new Cookie(name, value));
+        Cookie cookie = new Cookie(name, value);
+        // 모든 경로의 요청에 쿠키가 함께 가도록 한다
+        cookie.setPath("/");
+        // JavaScript(document.cookie)로 읽을 수 없게 한다
+        cookie.setHttpOnly(true);
+
+        resp.addCookie(cookie);
     }
 }
