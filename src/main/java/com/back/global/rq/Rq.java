@@ -24,11 +24,11 @@ public class Rq {
 
     // Authorization: Bearer {apiKey} 헤더, 없으면 apiKey 쿠키로 현재 요청을 보낸 회원을 찾는다
     public Member getActor() {
-        String headerAuthorization = req.getHeader("Authorization");
+        String headerAuthorization = getHeader("Authorization", "");
 
         String apiKey;
 
-        if (headerAuthorization != null && !headerAuthorization.isBlank()) {
+        if (!headerAuthorization.isBlank()) {
             // 헤더가 있으면 헤더가 우선 (앱)
             if (!headerAuthorization.startsWith("Bearer "))
                 throw new ServiceException("401-2", "Authorization 헤더가 Bearer 형식이 아닙니다.");
@@ -44,6 +44,14 @@ public class Rq {
 
         return memberService.findByApiKey(apiKey)
                 .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+    }
+
+    // 이름이 name 인 헤더 값, 없거나 비어 있으면 defaultValue
+    private String getHeader(String name, String defaultValue) {
+        return Optional
+                .ofNullable(req.getHeader(name))
+                .filter(headerValue -> !headerValue.isBlank())
+                .orElse(defaultValue);
     }
 
     // 이름이 name 인 쿠키 값, 없거나 비어 있으면 defaultValue
