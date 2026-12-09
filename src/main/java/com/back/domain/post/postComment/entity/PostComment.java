@@ -34,11 +34,11 @@ public class PostComment extends BaseEntity {
     // 작성자 본인만 수정·삭제할 수 있다는 규칙은 댓글이 스스로 확인한다
     public void checkActorCanModify(Member actor) {
         if (!actor.equals(author))
-            throw new ServiceException("403-1", "댓글 수정 권한이 없습니다.");
+            throw new ServiceException("403-1", "%d번 댓글 수정 권한이 없습니다.".formatted(getId()));
     }
 
     public void checkActorCanDelete(Member actor) {
         if (!actor.equals(author))
-            throw new ServiceException("403-1", "댓글 삭제 권한이 없습니다.");
+            throw new ServiceException("403-2", "%d번 댓글 삭제 권한이 없습니다.".formatted(getId()));
     }
 }
