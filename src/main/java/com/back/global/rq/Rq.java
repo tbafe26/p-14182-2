@@ -6,12 +6,11 @@ import com.back.global.exception.ServiceException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.annotation.RequestScope;
 
-// 요청마다 새로 만들어지는 빈.
-// 싱글톤인 컨트롤러에는 프록시가 주입되고, 메서드를 부를 때마다 현재 요청의 Rq 로 위임된다.
+// 싱글톤 빈.
+// 주입받는 HttpServletRequest 가 proxy 라서, 메서드를 부를 때마다 현재 요청의 request 로 위임된다.
+// 요청별 값을 필드에 저장하지 않으므로 Rq 자체는 요청마다 만들 필요가 없다.
 @Component
-@RequestScope
 @RequiredArgsConstructor
 public class Rq {
     private final MemberService memberService;
