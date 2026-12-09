@@ -19,7 +19,8 @@
 |---|---|---|---|---|
 | 준비 | 001 | 저장소 준비 | 학습 기록의 틀 | - |
 | 1부 | 002 ~ 018 | 글/댓글 API, 회원과 작성자, 요청자 식별, API key | stateless, 사칭, 400 vs 401, `ServiceException`, DTO | [1부. API key 인증](docs/part1-api-key.md) |
-| 2부 | 019 ~ 040 | 회원가입·로그인, Authorization header, 쓰기 API 인증·인가, Request Scope | 409, Bearer, 401 vs 403, Hibernate proxy, scoped proxy | [2부. 로그인과 인가](docs/part2-login-authorization.md) |
+| 2부 | 019 ~ 047 | 회원가입·로그인, Authorization header, 쓰기 API 인증·인가, Request Scope, 엔티티의 인가 규칙, 내 정보 API | 409, Bearer, 401 vs 403, Hibernate proxy, scoped proxy | [2부. 로그인과 인가](docs/part2-login-authorization.md) |
+| 3부 | 048 ~ 057 | 로그인 시 HttpOnly 쿠키 발급, header·쿠키 둘 다로 인증 | XSS, localStorage vs 쿠키, `Set-Cookie`, HttpOnly, Path | [3부. HttpOnly 쿠키](docs/part3-httponly-cookie.md) |
 
 ## 기술 스택과 실행 방법
 
@@ -63,13 +64,13 @@
 
 ## 인증 방법 (현재)
 
-1. 로그인해서 API key 를 받습니다.
+1. 로그인해서 API key 를 받습니다. 응답 body 의 `apiKey` 와 함께 `Set-Cookie: apiKey=...; Path=/; HttpOnly` 쿠키도 내려옵니다.
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/members/login" -H "Content-Type: application/json" -d '{"username": "user1", "password": "1234"}'
 ```
 
-2. 글·댓글의 작성·수정·삭제 요청에 `Authorization: Bearer {API key}` header 를 붙입니다.
+2. 글·댓글의 작성·수정·삭제와 내 정보(`GET /api/v1/members/me`) 요청은 인증이 필요합니다. 브라우저는 `apiKey` 쿠키를 자동으로 보내고, 앱 등 쿠키를 쓰지 않는 클라이언트는 `Authorization: Bearer {API key}` header 를 붙입니다. 둘 다 있으면 header 를 씁니다.
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API key}" -H "Content-Type: application/json" -d '{"title": "제목", "content": "내용"}'
@@ -80,10 +81,11 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 
 | 상황 | 응답 |
 |---|---|
-| Authorization header 없음 | 401 `401-1` `Authorization 헤더가 존재하지 않습니다.` |
+| Authorization header 도 `apiKey` 쿠키도 없음 | 401 `401-1` `로그인 후 이용해주세요.` |
 | `Bearer ` 형식이 아님 | 401 `401-2` `Authorization 헤더가 Bearer 형식이 아닙니다.` |
 | 존재하지 않는 API key | 401 `401-3` `API 키가 유효하지 않습니다.` |
-| 작성자가 아닌데 수정·삭제 | 403 `403-1` `글 수정 권한이 없습니다.` 등 |
+| 작성자가 아닌데 수정 | 403 `403-1` `1번 글 수정 권한이 없습니다.` 등 |
+| 작성자가 아닌데 삭제 | 403 `403-2` `1번 글 삭제 권한이 없습니다.` 등 |
 
 ## 문제 추적
 
@@ -103,7 +105,14 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 | 다른 Persistence Context 의 엔티티와 proxy 를 비교하면 `equals` 가 틀린다 | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) | [`031`](https://github.com/tbafe26/p-14182-2/commit/031) proxy 의 실제 클래스와 id 로 비교 |
 | header 누락이 400 이고 인증 실패 이유가 구분되지 않는다 | [`029`](https://github.com/tbafe26/p-14182-2/commit/029) | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) 401-1 / 401-2 / 401-3 으로 구분 |
 | 컨트롤러마다 인증 코드가 반복된다 | [`036`](https://github.com/tbafe26/p-14182-2/commit/036) | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) `rq.getActor()` 로 모음 |
+| 인가 규칙이 컨트롤러 4군데에 흩어져 있다 | [`036`](https://github.com/tbafe26/p-14182-2/commit/036) | [`043`](https://github.com/tbafe26/p-14182-2/commit/043) `Post`·`PostComment` 의 `checkActorCanModify` / `checkActorCanDelete` 로 옮김 |
+| 수정·삭제 권한 실패가 같은 코드(403-1)다 | [`033`](https://github.com/tbafe26/p-14182-2/commit/033) | [`045`](https://github.com/tbafe26/p-14182-2/commit/045) 삭제는 403-2 |
+| API key 를 localStorage 에 두면 XSS 스크립트가 읽어 간다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) HttpOnly 쿠키로 발급 — 단, 응답 body 의 `apiKey` 를 저장하지 않아야 함 |
+| 쿠키만 보낸 요청은 인증되지 않는다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) header 가 없으면 쿠키에서 API key 를 찾음 |
 | 인증이 필요한 메서드마다 `rq.getActor()` 를 직접 불러야 한다 | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | 남음 — 빠뜨리면 그 API 는 인증 없이 열린다 |
 | 비밀번호를 평문으로 저장·비교한다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | 남음 |
 | API key 가 만료되지 않는다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 유출되면 계속 쓸 수 있다 |
 | 동시 가입 시 unique 제약 위반이 500 으로 나간다 | [`022`](https://github.com/tbafe26/p-14182-2/commit/022) | 남음 — `DataIntegrityViolationException` 처리 없음 |
+| 쿠키 인증은 CSRF 에 노출된다 | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) | 남음 — `SameSite` 를 지정하지 않음 |
+| 쿠키에 `Secure` 속성과 만료가 없다 | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) | 남음 — HTTP 에도 실리고, 브라우저를 닫으면 사라짐 |
+| 로그아웃(쿠키 삭제)이 없다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | 남음 |

@@ -1,8 +1,8 @@
 # 2부. 로그인과 인가
 
-[← README](../README.md) · [← 1부](part1-api-key.md) · **2부**
+[← README](../README.md) · [← 1부](part1-api-key.md) · **2부** · [3부 →](part3-httponly-cookie.md)
 
-1부의 API key 인증을 실제로 쓸 수 있게 만듭니다. 로그인으로 API key 를 발급받고, Authorization header 로 보내고, 모든 쓰기 API 에 인증과 인가를 붙인 뒤, 반복되는 인증 코드를 Request Scope bean 하나로 모읍니다.
+1부의 API key 인증을 실제로 쓸 수 있게 만듭니다. 로그인으로 API key 를 발급받고, Authorization header 로 보내고, 모든 쓰기 API 에 인증과 인가를 붙인 뒤, 반복되는 인증 코드를 한 bean 으로 모으고 인가 규칙은 엔티티로 옮깁니다.
 
 ## 목차
 
@@ -12,6 +12,7 @@
 | [6](#6-authorization-header-와-bearer) | 026 ~ 029 | 23 ~ 25강 | Authorization header 와 Bearer | API key 는 어디에 담아 보내나 |
 | [7](#7-쓰기-api-인증인가) | 030 ~ 036 | 27 ~ 30강 | 쓰기 API 인증·인가 | 누가 무엇을 할 수 있나 |
 | [8](#8-request-scope-로-인증-로직-모으기) | 037 ~ 039 | 31 ~ 33강 | Request Scope 로 인증 로직 모으기 | 컨트롤러마다 반복되는 인증 코드를 어떻게 없애나 |
+| [9](#9-인가-규칙의-위치와-내-정보-api) | 042 ~ 047 | 35 ~ 40강 | 인가 규칙의 위치와 내 정보 API | 인가 규칙은 어디에 두나 |
 | [정리](#2부-정리) | 040 | 34강 | 2부 정리 | 남은 문제 |
 
 각 단원은 **이 단원의 문제 → 핵심 개념 → 요청 흐름 → 다른 선택지 → 자주 하는 실수 → 커밋 → 복습 질문** 순서로 씁니다.
@@ -986,6 +987,278 @@ public RsData<Void> modify(
 header 가 없으면 서버는 요청자가 누구인지 알 수 없습니다. 이는 요청 형식 문제가 아니라 인증 실패입니다.
 </details>
 
+## 9. 인가 규칙의 위치와 내 정보 API
+
+### 이 단원의 문제
+
+8단원까지 끝나면 인증은 `Rq` 한곳에 모였지만, 남은 것이 셋 있습니다.
+
+- `Rq` 를 요청마다 새로 만들고 있는데, 정말 그래야 하는지 따져 보지 않았습니다.
+- "작성자만 수정·삭제할 수 있다"는 인가 규칙은 여전히 컨트롤러 4군데에 흩어져 있고, 수정 실패와 삭제 실패가 같은 코드(403-1)입니다.
+- 클라이언트가 가진 API key 가 누구의 것인지, 아직 유효한지 확인할 API 가 없습니다.
+
+### 핵심 개념
+
+**`Rq` 는 왜 singleton 이어도 되나**
+
+`Rq` 가 주입받는 `HttpServletRequest` 는 실제 요청 객체가 아니라 proxy 입니다. Spring 은 `HttpServletRequest` 를 주입할 때 "메서드를 부를 때마다 현재 스레드의 요청을 찾아 위임하는" 객체를 넣습니다. 그래서 `Rq` 가 하나뿐이어도 `req.getHeader(...)` 는 항상 지금 처리 중인 요청의 header 를 읽습니다.
+
+```
+Rq (singleton, 하나) ──가짐──▶ HttpServletRequest proxy
+                                   │ req.getHeader("Authorization")
+                                   ▼
+                      현재 스레드의 요청 찾기 (RequestContextHolder)
+                                   │
+                                   ▼
+                      그 요청의 실제 HttpServletRequest 로 위임
+```
+
+8단원에서는 `Rq` 와 `HttpServletRequest` 가 둘 다 요청마다 바뀌는 구조였습니다. 실제로는 한 겹(request proxy)만 있어도 충분합니다.
+
+| `Rq` 가 하는 일 | scope |
+|---|---|
+| 요청을 읽기만 함 (`req.getHeader`, `req.getCookies`) | singleton 으로 충분 |
+| 요청별 값을 **필드에 저장**함 (예: 찾은 회원을 `private Member actor` 에 캐시) | Request Scope 필요. singleton 이면 다른 요청의 값과 섞임 |
+
+**인가 규칙은 엔티티가 가진다**
+
+비즈니스 규칙을 둘 수 있는 곳은 서비스와 엔티티입니다. "이 글은 작성자만 수정할 수 있다"는 글 자체의 규칙이므로 `Post` 에 둡니다.
+
+```java
+// Post
+public void checkActorCanModify(Member actor) {
+    if (!actor.equals(author))
+        throw new ServiceException("403-1", "%d번 글 수정 권한이 없습니다.".formatted(getId()));
+}
+
+public void checkActorCanDelete(Member actor) {
+    if (!actor.equals(author))
+        throw new ServiceException("403-2", "%d번 글 삭제 권한이 없습니다.".formatted(getId()));
+}
+```
+
+컨트롤러는 `post.checkActorCanModify(actor)` 한 줄만 부릅니다. 규칙을 바꿀 때(예: 관리자도 삭제 가능) 엔티티만 고치면 됩니다.
+
+**권한 실패 응답 다시 정리**
+
+| 상황 | 8단원까지 | 9단원 이후 |
+|---|---|---|
+| 남의 글 수정 | 403 `403-1` `글 수정 권한이 없습니다.` | 403 `403-1` `1번 글 수정 권한이 없습니다.` |
+| 남의 글 삭제 | 403 `403-1` `글 삭제 권한이 없습니다.` | 403 `403-2` `1번 글 삭제 권한이 없습니다.` |
+| 남의 댓글 수정·삭제 | 403 `403-1` | 403 `403-1` / `403-2`, 메시지에 댓글 번호 |
+
+**권한 체크는 테스트를 꼼꼼히**
+
+`@NotBlank`, `@Valid` 같은 검증은 프레임워크가 하므로 버그가 날 여지가 적습니다. 인가는 개발자가 직접 `if` 를 쓰므로 빠뜨리거나 조건을 뒤집기 쉽습니다. 그래서 인증 실패(401-1/2/3)와 인가 실패(403)는 API 마다 테스트를 둡니다. 이 저장소에서는 038(401), 030·032·035(403)에서 이미 만들어 두었습니다(37~39강 내용).
+
+**내 정보 API**
+
+`GET /api/v1/members/me` 는 인증만 하고 그 회원을 돌려줍니다. 클라이언트는 이 API 로 "가진 API key 가 유효한가, 누구인가"를 확인합니다. 화면 상단에 로그인한 사람 이름을 보여 줄 때 쓰는 API 입니다.
+
+### 요청 흐름 (047 기준)
+
+**주고받는 메시지**
+
+```http
+GET /api/v1/members/me
+Authorization: Bearer {user1 의 API key}
+```
+
+```http
+HTTP/1.1 200
+Content-Type: application/json
+
+{"resultCode": "200-1", "msg": "유저1님의 정보입니다.", "data": {"id": 3, "createDate": "...", "modifyDate": "...", "name": "유저1"}}
+```
+
+```http
+DELETE /api/v1/posts/1
+Authorization: Bearer {user2 의 API key}
+```
+
+```http
+HTTP/1.1 403
+Content-Type: application/json
+
+{"resultCode": "403-2", "msg": "1번 글 삭제 권한이 없습니다.", "data": null}
+```
+
+**서버 안의 흐름**
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant PC as ApiV1PostController
+    participant RQ as Rq (singleton)
+    participant RP as HttpServletRequest proxy
+    participant P as Post
+    participant H as GlobalExceptionHandler
+
+    C->>PC: DELETE /api/v1/posts/1
+    PC->>RQ: rq.getActor()
+    RQ->>RP: getHeader("Authorization")
+    Note over RP: 현재 스레드의 요청으로 위임
+    RP-->>RQ: "Bearer {user2 key}"
+    RQ-->>PC: actor = user2
+    PC->>P: post.checkActorCanDelete(actor)
+    alt 작성자가 아님
+        P-->>H: ServiceException 403-2
+        H-->>C: 403 403-2
+    else 작성자 본인
+        PC-->>C: 200 200-1
+    end
+```
+
+8단원 그림과 비교하면 "이 요청의 Rq" 가 사라지고, 위임은 `HttpServletRequest` proxy 한 곳에서만 일어납니다. 인가 판단은 컨트롤러가 아니라 `Post` 가 합니다.
+
+### 다른 선택지
+
+| 선택 | 이 프로젝트 | 다른 방식 |
+|---|---|---|
+| 인가 규칙 위치 | 엔티티 메서드 | 서비스 메서드(`postService.checkCanModify(actor, post)`). 다른 엔티티·저장소를 조회해야 하는 규칙이면 서비스가 맞음 |
+| 실패 표현 | 예외를 던짐 | `boolean canModify(actor)` 를 돌려주고 호출하는 쪽에서 예외. 화면에서 버튼을 보여 줄지 정할 때 쓰기 좋음 |
+| 내 정보 경로 | `/members/me` | `/members/{id}` 에 본인 확인을 붙임. `me` 는 클라이언트가 자기 id 를 몰라도 됨 |
+
+### 자주 하는 실수
+
+- `Rq` 를 singleton 으로 바꾼 뒤 요청별 값을 필드에 저장하기. 동시에 들어온 다른 요청의 회원이 보일 수 있습니다.
+- 인가 메서드를 만들어 두고 컨트롤러에서 부르지 않기. 엔티티로 옮겨도 "호출해야 한다"는 점은 그대로입니다.
+- 내 정보 API 에서 엔티티를 그대로 반환하기. 비밀번호와 API key 가 응답에 나갑니다. `MemberDto` 로 바꿔서 돌려줍니다.
+
+### 커밋
+
+37~39강의 인증·권한 테스트는 앞에서 이미 만들어 두어서 이 단원에 따로 커밋이 없습니다.
+
+#### 042 🔵 Rq 에서 @RequestScope 를 뺌
+**35강** · [이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/042) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/042)
+
+`Rq` 클래스에서 `@RequestScope` 한 줄을 지웠습니다. 이제 `Rq` 는 애플리케이션에 하나뿐인 singleton 입니다.
+
+```java
+// 이전
+@Component
+@RequestScope
+public class Rq { ... }
+
+// 이후
+@Component
+public class Rq {
+    private final MemberService memberService;
+    private final HttpServletRequest req;   // proxy: 현재 요청으로 위임
+    ...
+}
+```
+
+- `Rq` 는 `req` 를 읽기만 하고 요청별 값을 필드에 저장하지 않으므로, 요청마다 만들 필요가 없습니다.
+- 컨트롤러에 주입되는 것도 이제 proxy 가 아니라 실제 `Rq` 입니다.
+
+**테스트** 코드 동작이 같으므로 기존 26개가 그대로 통과합니다. 테스트마다 다른 회원의 key 를 보내도 각자 맞는 회원으로 인증되어, singleton `Rq` 가 매번 현재 요청을 읽는다는 것을 확인합니다.
+
+#### 043 🔵 글·댓글 권한 체크를 엔티티 메서드로 옮김
+**36강** · [이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/043) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/043)
+
+`ApiV1PostController`, `ApiV1PostCommentController` 의 수정·삭제 메서드에 있던 작성자 비교를 `Post`, `PostComment` 의 메서드로 옮겼습니다.
+
+```java
+// 이전 (ApiV1PostController.modify)
+if (!actor.equals(post.getAuthor()))
+    throw new ServiceException("403-1", "글 수정 권한이 없습니다.");
+
+// 이후
+post.checkActorCanModify(actor);
+```
+
+- `Post`, `PostComment` 에 `checkActorCanModify(actor)`, `checkActorCanDelete(actor)` 를 추가했습니다.
+- 컨트롤러는 `ServiceException` 을 더 이상 import 하지 않습니다.
+- 응답 코드와 메시지는 아직 그대로(403-1)입니다. 구조만 바꾼 커밋입니다.
+
+**테스트** 26개 그대로 통과. 403 테스트 4개(글·댓글 수정·삭제)가 옮긴 메서드에서도 같은 응답이 나오는 것을 확인합니다.
+
+#### 044 🔴 수정 권한 없음은 403-1, 삭제 권한 없음은 403-2 를 기대하는 테스트
+**36·38강** · [이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/044) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/044)
+
+수정과 삭제 실패가 같은 코드이면 클라이언트는 어떤 동작이 거부됐는지 코드만으로 알 수 없습니다. 기대값을 바꿨습니다.
+
+**테스트** user2 가 user1 의 1번 글·댓글을 수정·삭제하는 테스트 4개의 기대값 변경
+- 글 수정: 403 `403-1` `1번 글 수정 권한이 없습니다.`
+- 글 삭제: 403 `403-2` `1번 글 삭제 권한이 없습니다.`
+- 댓글 수정: 403 `403-1` `1번 댓글 수정 권한이 없습니다.`
+- 댓글 삭제: 403 `403-2` `1번 댓글 삭제 권한이 없습니다.`
+
+네 테스트 모두 실패합니다.
+
+#### 045 🟢 삭제 권한 실패는 403-2, 권한 실패 메시지에 번호를 넣음
+**36·38강** · [이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/045) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/045)
+
+엔티티 두 파일만 고쳤습니다. 043 에서 규칙을 한곳에 모았기 때문입니다.
+
+```java
+// PostComment
+public void checkActorCanDelete(Member actor) {
+    if (!actor.equals(author))
+        throw new ServiceException("403-2", "%d번 댓글 삭제 권한이 없습니다.".formatted(getId()));
+}
+```
+
+- `getId()` 는 `BaseEntity` 의 id 입니다. 엔티티가 자기 번호를 메시지에 넣습니다.
+
+**테스트** 044 의 4개가 통과해 전체 26개 통과.
+
+#### 046 🔴 내 정보 API 테스트
+**40강** · [이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/046) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/046)
+
+`ApiV1MemberControllerTest` 에 테스트 2개를 추가했습니다.
+
+**테스트**
+- `내 정보`: user1 의 key 로 `GET /api/v1/members/me` → 200 `200-1` `유저1님의 정보입니다.`, `data` 의 id·createDate·modifyDate·name 이 user1 과 같음
+- `내 정보, 인증정보가 없으면 401-1`: header 없이 요청 → 401 `401-1`
+
+아직 API 가 없어서 두 테스트 모두 실패합니다.
+
+#### 047 🟢 내 정보 API 구현
+**40강** · [이 시점의 코드](https://github.com/tbafe26/p-14182-2/tree/047) · [변경 내용](https://github.com/tbafe26/p-14182-2/commit/047)
+
+`ApiV1MemberController` 가 `Rq` 를 주입받고 `me()` 를 추가했습니다.
+
+```java
+@GetMapping("/me")
+@Transactional(readOnly = true)
+public RsData<MemberDto> me() {
+    Member actor = rq.getActor();
+
+    return new RsData<>(
+            "200-1",
+            "%s님의 정보입니다.".formatted(actor.getName()),
+            new MemberDto(actor)
+    );
+}
+```
+
+- 인증은 `rq.getActor()` 가 하므로, 인증 실패 401 처리는 글 API 와 똑같습니다.
+- 응답은 `MemberDto` 라서 비밀번호와 API key 가 나가지 않습니다.
+
+**테스트** 046 의 2개가 통과해 전체 28개 통과(회원 7, 글 14, 댓글 7).
+
+### 복습 질문
+
+<details>
+<summary>8단원에서는 <code>Rq</code> 를 Request Scope 로 만들었는데, 042 에서 빼도 되는 이유는?</summary>
+
+`Rq` 가 주입받는 `HttpServletRequest` 가 이미 현재 요청으로 위임하는 proxy 입니다. `Rq` 는 그 proxy 를 통해 읽기만 하고 요청별 값을 필드에 두지 않으므로, `Rq` 자체는 하나여도 됩니다.
+</details>
+
+<details>
+<summary><code>Rq</code> 에 <code>private Member actor</code> 필드를 두고 <code>getActor()</code> 결과를 캐시하면 어떻게 되나?</summary>
+
+singleton 에서는 모든 요청이 그 필드 하나를 같이 씁니다. user1 의 요청에서 저장한 값을 user2 의 요청이 읽을 수 있습니다. 이런 필드가 필요하면 Request Scope 로 되돌려야 합니다.
+</details>
+
+<details>
+<summary>권한 체크를 엔티티로 옮기면 무엇이 좋아졌나? 045 에서 고친 파일 수로 설명해 보세요.</summary>
+
+규칙이 엔티티 한곳에 있어서, 삭제 실패 코드를 403-2 로 바꿀 때 컨트롤러는 건드리지 않고 `Post`, `PostComment` 두 파일만 고쳤습니다.
+</details>
+
 ---
 
 ## 2부 정리
@@ -997,6 +1270,7 @@ header 가 없으면 서버는 요청자가 누구인지 알 수 없습니다. �
 - 인증(누구인가, 401)과 인가(해도 되는가, 403)는 다른 질문입니다(031~036).
 - 엔티티 비교는 proxy 를 고려해야 합니다(031).
 - Request Scope bean(`Rq`)으로 인증 코드를 한곳에 모았습니다(039). 인증 방식 자체가 바뀐 것은 아닙니다.
+- 9단원(042~047)에서 `Rq` 는 singleton 으로 바꿨고, 인가 규칙은 엔티티로 옮겼으며, 내 정보 API 를 추가했습니다. 이 단원은 040 이후에 진행했지만 강의 구분(1부 : API KEY, 40강까지)에 맞춰 2부에 둡니다.
 
 **남은 문제**
 
