@@ -2,6 +2,7 @@ package com.back.domain.member.member.service;
 
 import com.back.domain.member.member.entity.Member;
 import com.back.standard.util.Ut;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -9,9 +10,12 @@ import java.util.Map;
 // Access Token(JWT) 을 만들고 읽는 일을 맡는다
 @Service
 public class AuthTokenService {
-    // 1년
-    private final int expireSeconds = 60 * 60 * 24 * 365;
-    private final String secret = "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234567890";
+    // 값은 application.yaml 에서 읽는다 (운영에서는 환경 변수 등으로 덮어써서 secret 이 코드에 남지 않게 한다)
+    @Value("${custom.accessToken.expirationSeconds}")
+    private int expireSeconds;
+
+    @Value("${custom.jwt.secretKey}")
+    private String secret;
 
     // 토큰만 보고 누구인지 알 수 있도록 회원 id 와 username 을 payload 에 담는다
     public String genAccessToken(Member member) {
