@@ -75,4 +75,14 @@ public class Rq {
 
         resp.addCookie(cookie);
     }
+
+    // 같은 이름·경로의 쿠키를 Max-Age=0 으로 덮어쓰면 브라우저가 그 쿠키를 지운다
+    public void deleteCookie(String name) {
+        Cookie cookie = new Cookie(name, "");
+        cookie.setPath("/");
+        cookie.setHttpOnly(true);
+        cookie.setMaxAge(0);
+
+        resp.addCookie(cookie);
+    }
 }
