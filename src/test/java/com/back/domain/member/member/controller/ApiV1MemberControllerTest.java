@@ -262,4 +262,22 @@ public class ApiV1MemberControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(headerActor.getId()));
     }
+
+    @Test
+    @DisplayName("내 정보, 샘플 회원은 username 을 apiKey 로 써도 인증")
+    void t10() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        // 개발 중에는 UUID 를 찾아 복사하지 않고 "Bearer user1" 만 입력해도 되게 한다
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer user1")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(actor.getId()));
+    }
 }
