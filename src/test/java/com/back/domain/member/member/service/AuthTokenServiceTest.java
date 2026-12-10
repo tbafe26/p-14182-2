@@ -83,7 +83,7 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Ut.jwt.toString 으로 JWT 만들기, {name=\"Paul\", age=23}")
+    @DisplayName("Ut.jwt.toString 으로 JWT 만들기, {name=\"Paul\", age=23}, 그리고 Ut.jwt.isValid 로 유효성 확인")
     void t3() {
         String jwt = Ut.jwt.toString(
                 secret,
@@ -93,6 +93,12 @@ public class AuthTokenServiceTest {
 
         assertThat(jwt).isNotBlank();
         assertThat(jwt.split("\\.")).hasSize(3);
+
+        assertThat(Ut.jwt.isValid(secret, jwt)).isTrue();
+        // 다른 secret, 형식이 깨진 문자열, 만료된 토큰은 유효하지 않다
+        assertThat(Ut.jwt.isValid(secret.toUpperCase(), jwt)).isFalse();
+        assertThat(Ut.jwt.isValid(secret, "abc.def.ghi")).isFalse();
+        assertThat(Ut.jwt.isValid(secret, Ut.jwt.toString(secret, -1, Map.of("name", "Paul")))).isFalse();
     }
 
     @Test

@@ -23,6 +23,20 @@ public class Ut {
                     .compact();
         }
 
+        // 서명이 맞고 만료되지 않았으며 형식이 올바르면 true
+        public static boolean isValid(String secret, String jwtStr) {
+            try {
+                Jwts.parser()
+                        .verifyWith(secretKey(secret))
+                        .build()
+                        .parseSignedClaims(jwtStr);
+            } catch (Exception e) {
+                return false;
+            }
+
+            return true;
+        }
+
         private static SecretKey secretKey(String secret) {
             return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         }
