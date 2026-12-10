@@ -1,5 +1,6 @@
 package com.back.domain.member.member.service;
 
+import com.back.standard.util.Ut;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.DisplayName;
@@ -54,5 +55,18 @@ public class AuthTokenServiceTest {
         assertThat(jwt.split("\\.")).hasSize(3);
 
         System.out.println("jwt = " + jwt);
+    }
+
+    @Test
+    @DisplayName("Ut.jwt.toString 으로 JWT 만들기, {name=\"Paul\", age=23}")
+    void t3() {
+        String jwt = Ut.jwt.toString(
+                secret,
+                expireSeconds,
+                Map.of("name", "Paul", "age", 23)
+        );
+
+        assertThat(jwt).isNotBlank();
+        assertThat(jwt.split("\\.")).hasSize(3);
     }
 }
