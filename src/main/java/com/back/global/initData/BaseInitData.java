@@ -4,6 +4,7 @@ import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.service.MemberService;
 import com.back.domain.post.post.entity.Post;
 import com.back.domain.post.post.service.PostService;
+import com.back.global.app.AppConfig;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationRunner;
@@ -43,8 +44,11 @@ public class BaseInitData {
         Member memberUser3 = memberService.join("user3", "1234", "유저3");
 
         // 개발 편의: 샘플 회원은 "Bearer user1" 처럼 username 을 apiKey 로 쓸 수 있게 한다
-        for (Member member : List.of(memberSystem, memberAdmin, memberUser1, memberUser2, memberUser3)) {
-            member.modifyApiKey(member.getUsername());
+        // 운영 서버에서 apiKey 를 짐작할 수 있으면 누구나 샘플 회원으로 요청할 수 있으므로 운영이 아닐 때만 바꾼다
+        if (AppConfig.isNotProd()) {
+            for (Member member : List.of(memberSystem, memberAdmin, memberUser1, memberUser2, memberUser3)) {
+                member.modifyApiKey(member.getUsername());
+            }
         }
     }
 
