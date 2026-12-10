@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
 
 // 싱글톤 빈.
@@ -22,28 +23,55 @@ public class Rq {
     private final HttpServletRequest req;
     private final HttpServletResponse resp;
 
-    // Authorization: Bearer {apiKey} 헤더, 없으면 apiKey 쿠키로 현재 요청을 보낸 회원을 찾는다
+    // Authorization: Bearer {apiKey} {accessToken} 헤더, 없으면 apiKey·accessToken 쿠키로 현재 요청을 보낸 회원을 찾는다
+    // apiKey 는 필수, accessToken 은 선택이다
     public Member getActor() {
         String headerAuthorization = getHeader("Authorization", "");
 
         String apiKey;
+        String accessToken;
 
         if (!headerAuthorization.isBlank()) {
             // 헤더가 있으면 헤더가 우선 (앱)
             if (!headerAuthorization.startsWith("Bearer "))
                 throw new ServiceException("401-2", "Authorization 헤더가 Bearer 형식이 아닙니다.");
 
-            apiKey = headerAuthorization.substring("Bearer ".length()).trim();
+            String[] tokens = headerAuthorization.substring("Bearer ".length()).trim().split(" ", 2);
+
+            apiKey = tokens[0];
+            accessToken = tokens.length == 2 ? tokens[1].trim() : "";
         } else {
             // 헤더가 없으면 브라우저가 자동으로 보낸 쿠키를 본다 (웹)
             apiKey = getCookieValue("apiKey", "");
+            accessToken = getCookieValue("accessToken", "");
         }
 
         if (apiKey.isBlank())
             throw new ServiceException("401-1", "로그인 후 이용해주세요.");
 
-        return memberService.findByApiKey(apiKey)
-                .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+        // 1. accessToken 이 유효하면 그 안의 회원 id 로 찾는다 (서명만 확인하면 되므로 먼저 본다)
+        Member member = findByAccessToken(accessToken).orElse(null);
+
+        // 2. accessToken 이 없거나 만료·위조됐으면 apiKey 로 찾는다
+        if (member == null) {
+            member = memberService.findByApiKey(apiKey)
+                    .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+        }
+
+        return member;
+    }
+
+    private Optional<Member> findByAccessToken(String accessToken) {
+        if (accessToken.isBlank()) return Optional.empty();
+
+        Map<String, Object> payload = memberService.payload(accessToken);
+
+        if (payload == null) return Optional.empty();
+
+        int id = (int) payload.get("id");
+
+        // 임시: 아직은 id 로 DB 를 조회한다. 토큰의 값만으로 회원 객체를 만들면 이 조회도 없앨 수 있다
+        return memberService.findById(id);
     }
 
     // 이름이 name 인 헤더 값, 없거나 비어 있으면 defaultValue

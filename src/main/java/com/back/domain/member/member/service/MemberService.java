@@ -6,6 +6,7 @@ import com.back.global.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -38,7 +39,16 @@ public class MemberService {
         return memberRepository.findByApiKey(apiKey);
     }
 
+    public Optional<Member> findById(int id) {
+        return memberRepository.findById(id);
+    }
+
     public String genAccessToken(Member member) {
         return authTokenService.genAccessToken(member);
+    }
+
+    // 유효한 accessToken 이면 {id, username}, 아니면 null
+    public Map<String, Object> payload(String accessToken) {
+        return authTokenService.payload(accessToken);
     }
 }
