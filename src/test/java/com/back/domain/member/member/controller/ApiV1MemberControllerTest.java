@@ -289,6 +289,65 @@ public class ApiV1MemberControllerTest {
     }
 
     @Test
+    @DisplayName("내 정보, Authorization: Bearer {apiKey} {accessToken} 이면 accessToken 으로 인증")
+    void t12() throws Exception {
+        Member apiKeyOwner = memberService.findByUsername("user1").get();
+        Member accessTokenOwner = memberService.findByUsername("user2").get();
+
+        // 둘의 주인을 일부러 다르게 해서 어느 쪽이 쓰였는지 구분한다
+        String accessToken = memberService.genAccessToken(accessTokenOwner);
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + apiKeyOwner.getApiKey() + " " + accessToken)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(accessTokenOwner.getId()));
+    }
+
+    @Test
+    @DisplayName("내 정보, accessToken 이 유효하지 않으면 apiKey 로 인증")
+    void t13() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " wrong-access-token")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(actor.getId()));
+    }
+
+    @Test
+    @DisplayName("내 정보, apiKey 쿠키와 accessToken 쿠키가 있으면 accessToken 으로 인증")
+    void t14() throws Exception {
+        Member apiKeyOwner = memberService.findByUsername("user1").get();
+        Member accessTokenOwner = memberService.findByUsername("user2").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .cookie(
+                                        new Cookie("apiKey", apiKeyOwner.getApiKey()),
+                                        new Cookie("accessToken", memberService.genAccessToken(accessTokenOwner))
+                                )
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(accessTokenOwner.getId()));
+    }
+
+    @Test
     @DisplayName("로그아웃")
     void t11() throws Exception {
         ResultActions resultActions = mvc
