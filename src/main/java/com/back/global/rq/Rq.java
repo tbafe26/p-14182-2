@@ -66,23 +66,23 @@ public class Rq {
     }
 
     // 응답에 Set-Cookie 헤더를 붙인다
+    // 값이 null 이거나 비어 있으면 그 쿠키를 지우라는 뜻으로 본다
     public void setCookie(String name, String value) {
+        if (value == null) value = "";
+
         Cookie cookie = new Cookie(name, value);
         // 모든 경로의 요청에 쿠키가 함께 가도록 한다
         cookie.setPath("/");
         // JavaScript(document.cookie)로 읽을 수 없게 한다
         cookie.setHttpOnly(true);
 
+        // 같은 이름·경로의 쿠키를 Max-Age=0 으로 덮어쓰면 브라우저가 그 쿠키를 지운다
+        if (value.isBlank()) cookie.setMaxAge(0);
+
         resp.addCookie(cookie);
     }
 
-    // 같은 이름·경로의 쿠키를 Max-Age=0 으로 덮어쓰면 브라우저가 그 쿠키를 지운다
     public void deleteCookie(String name) {
-        Cookie cookie = new Cookie(name, "");
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        cookie.setMaxAge(0);
-
-        resp.addCookie(cookie);
+        setCookie(name, null);
     }
 }
