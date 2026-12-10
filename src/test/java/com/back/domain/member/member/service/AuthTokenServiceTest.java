@@ -2,8 +2,10 @@ package com.back.domain.member.member.service;
 
 import com.back.domain.member.member.entity.Member;
 import com.back.standard.util.Ut;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @ActiveProfiles("test")
 @SpringBootTest
@@ -39,15 +43,17 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("jjwt 로 JWT 만들기, {name=\"Paul\", age=23}")
+    @DisplayName("jjwt 로 JWT 만들기, {name=\"Paul\", age=23}, 그리고 서명 확인 후 payload 꺼내기")
     void t2() {
         SecretKey secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
 
         Date issuedAt = new Date();
         Date expiration = new Date(issuedAt.getTime() + 1000L * expireSeconds);
 
+        Map<String, Object> payload = Map.of("name", "Paul", "age", 23);
+
         String jwt = Jwts.builder()
-                .claims(Map.of("name", "Paul", "age", 23)) // payload 에 담을 내용
+                .claims(payload) // payload 에 담을 내용
                 .issuedAt(issuedAt) // iat: 발급 시각
                 .expiration(expiration) // exp: 만료 시각
                 .signWith(secretKey) // secret 으로 서명 (키 길이에 맞춰 HS512 가 골라진다)
@@ -57,7 +63,23 @@ public class AuthTokenServiceTest {
         assertThat(jwt).isNotBlank();
         assertThat(jwt.split("\\.")).hasSize(3);
 
-        System.out.println("jwt = " + jwt);
+        // 같은 secret 으로 서명을 확인하면 payload 를 꺼낼 수 있다 (iat, exp 도 함께 들어 있다)
+        Claims claims = Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(jwt)
+                .getPayload();
+
+        assertThat(new LinkedHashMap<>(claims)).containsAllEntriesOf(payload);
+
+        // 다른 secret 으로 확인하면 서명이 맞지 않아 예외가 난다
+        SecretKey otherKey = Keys.hmacShaKeyFor(secret.toUpperCase().getBytes(StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> Jwts.parser()
+                .verifyWith(otherKey)
+                .build()
+                .parseSignedClaims(jwt)
+        ).isInstanceOf(SignatureException.class);
     }
 
     @Test
