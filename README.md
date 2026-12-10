@@ -20,7 +20,8 @@
 | 준비 | 001 | 저장소 준비 | 학습 기록의 틀 | - |
 | 1부 | 002 ~ 018 | 글/댓글 API, 회원과 작성자, 요청자 식별, API key | stateless, 사칭, 400 vs 401, `ServiceException`, DTO | [1부. API key 인증](docs/part1-api-key.md) |
 | 2부 | 019 ~ 047 | 회원가입·로그인, Authorization header, 쓰기 API 인증·인가, Request Scope, 엔티티의 인가 규칙, 내 정보 API | 409, Bearer, 401 vs 403, Hibernate proxy, scoped proxy | [2부. 로그인과 인가](docs/part2-login-authorization.md) |
-| 3부 | 048 ~ 057 | 로그인 시 HttpOnly 쿠키 발급, header·쿠키 둘 다로 인증 | XSS, localStorage vs 쿠키, `Set-Cookie`, HttpOnly, Path | [3부. HttpOnly 쿠키](docs/part3-httponly-cookie.md) |
+| 3부 | 048 ~ 064 | 로그인 시 HttpOnly 쿠키 발급, header·쿠키 둘 다로 인증, 로그아웃, Swagger 인증 | XSS, localStorage vs 쿠키, `Set-Cookie`, HttpOnly, Path, `Max-Age=0`, profile | [3부. HttpOnly 쿠키](docs/part3-httponly-cookie.md) |
+| 4부 (진행 중) | 065 ~ 078 | JWT Access Token 발급, Access Token 우선 인증 | JWT, 서명과 secret, jjwt, 만료, API key 와 Access Token 함께 쓰기 | [4부. Access Token (JWT)](docs/part4-access-token.md) |
 
 ## 기술 스택과 실행 방법
 
@@ -64,26 +65,30 @@
 
 ## 인증 방법 (현재)
 
-1. 로그인해서 API key 를 받습니다. 응답 body 의 `apiKey` 와 함께 `Set-Cookie: apiKey=...; Path=/; HttpOnly` 쿠키도 내려옵니다.
+1. 로그인해서 API key 와 Access Token(JWT, 20분 만료)을 받습니다. 응답 body 의 `apiKey`, `accessToken` 과 함께 같은 값의 `apiKey`, `accessToken` 쿠키(`Path=/; HttpOnly`)도 내려옵니다.
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/members/login" -H "Content-Type: application/json" -d '{"username": "user1", "password": "1234"}'
 ```
 
-2. 글·댓글의 작성·수정·삭제와 내 정보(`GET /api/v1/members/me`) 요청은 인증이 필요합니다. 브라우저는 `apiKey` 쿠키를 자동으로 보내고, 앱 등 쿠키를 쓰지 않는 클라이언트는 `Authorization: Bearer {API key}` header 를 붙입니다. 둘 다 있으면 header 를 씁니다.
+2. 글·댓글의 작성·수정·삭제와 내 정보(`GET /api/v1/members/me`) 요청은 인증이 필요합니다. 브라우저는 두 쿠키를 자동으로 보내고, 앱 등 쿠키를 쓰지 않는 클라이언트는 `Authorization: Bearer {API key} {Access Token}` header 를 붙입니다(Access Token 은 생략 가능). header 가 있으면 쿠키는 보지 않습니다.
 
 ```bash
-curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API key}" -H "Content-Type: application/json" -d '{"title": "제목", "content": "내용"}'
+curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API key} {Access Token}" -H "Content-Type: application/json" -d '{"title": "제목", "content": "내용"}'
 ```
 
+3. Access Token 이 유효하면 그 회원으로, 없거나 만료·위조됐으면 API key 의 회원으로 인증합니다.
+4. 로그아웃(`DELETE /api/v1/members/logout`)하면 두 쿠키를 지웁니다. 서버의 API key 와 이미 발급한 Access Token 은 그대로 유효합니다.
+
 - 샘플 회원: `system`, `admin`, `user1`, `user2`, `user3` (비밀번호 모두 `1234`). 회원가입은 `POST /api/v1/members`.
+- 운영(`prod`)이 아닐 때 샘플 회원의 API key 는 username 과 같습니다. `Authorization: Bearer user1` 로 바로 시험할 수 있고, Swagger UI 의 **Authorize** 에 `user1` 을 넣어도 됩니다. 059 이전에 만든 개발 DB(`db_dev`)라면 파일을 지우고 다시 실행해야 적용됩니다.
 - 조회(GET)는 인증 없이 됩니다. 수정·삭제는 작성자 본인만 할 수 있습니다.
 
 | 상황 | 응답 |
 |---|---|
 | Authorization header 도 `apiKey` 쿠키도 없음 | 401 `401-1` `로그인 후 이용해주세요.` |
 | `Bearer ` 형식이 아님 | 401 `401-2` `Authorization 헤더가 Bearer 형식이 아닙니다.` |
-| 존재하지 않는 API key | 401 `401-3` `API 키가 유효하지 않습니다.` |
+| Access Token 이 없거나 유효하지 않고, API key 도 존재하지 않음 | 401 `401-3` `API 키가 유효하지 않습니다.` |
 | 작성자가 아닌데 수정 | 403 `403-1` `1번 글 수정 권한이 없습니다.` 등 |
 | 작성자가 아닌데 삭제 | 403 `403-2` `1번 글 삭제 권한이 없습니다.` 등 |
 
@@ -115,4 +120,10 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 | 동시 가입 시 unique 제약 위반이 500 으로 나간다 | [`022`](https://github.com/tbafe26/p-14182-2/commit/022) | 남음 — `DataIntegrityViolationException` 처리 없음 |
 | 쿠키 인증은 CSRF 에 노출된다 | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) | 남음 — `SameSite` 를 지정하지 않음 |
 | 쿠키에 `Secure` 속성과 만료가 없다 | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) | 남음 — HTTP 에도 실리고, 브라우저를 닫으면 사라짐 |
-| 로그아웃(쿠키 삭제)이 없다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | 남음 |
+| 로그아웃(쿠키 삭제)이 없다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | [`062`](https://github.com/tbafe26/p-14182-2/commit/062) 같은 이름·Path 의 쿠키를 `Max-Age=0` 으로 덮어씀 |
+| 로그아웃해도 API key·Access Token 은 서버에서 유효하다 | [`062`](https://github.com/tbafe26/p-14182-2/commit/062) | 남음 — 쿠키만 지움 |
+| 개발 중 요청마다 UUID API key 를 찾아 복사해야 한다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`059`](https://github.com/tbafe26/p-14182-2/commit/059) 샘플 회원 API key 를 username 으로, [`060`](https://github.com/tbafe26/p-14182-2/commit/060) 운영에서는 제외 |
+| Swagger UI 에서 header 인증을 시험할 수 없다 | [`027`](https://github.com/tbafe26/p-14182-2/commit/027) | [`063`](https://github.com/tbafe26/p-14182-2/commit/063) `@SecurityScheme` 으로 Authorize 버튼 |
+| 인증할 때마다 API key 로 DB 를 조회한다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`077`](https://github.com/tbafe26/p-14182-2/commit/077) Access Token 을 먼저 확인 — 단, 아직 `findById` 로 조회함 |
+| 만료된 Access Token 을 다시 발급하지 않는다 | [`077`](https://github.com/tbafe26/p-14182-2/commit/077) | 남음 — 20분 뒤에는 매 요청이 API key 로 조회 |
+| JWT secret 이 저장소(`application.yaml`)에 있다 | [`073`](https://github.com/tbafe26/p-14182-2/commit/073) | 남음 — 학습용 |
