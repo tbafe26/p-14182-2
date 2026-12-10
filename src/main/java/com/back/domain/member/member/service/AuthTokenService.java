@@ -24,4 +24,17 @@ public class AuthTokenService {
                 Map.of("id", id, "username", username)
         );
     }
+
+    // 유효한 토큰이면 {id, username} 만 꺼내 돌려주고, 아니면 null
+    public Map<String, Object> payload(String accessToken) {
+        Map<String, Object> parsedPayload = Ut.jwt.payload(secret, accessToken);
+
+        if (parsedPayload == null) return null;
+
+        // JSON 숫자는 크기에 따라 Integer 나 Long 으로 읽히므로 Number 로 받아 int 로 바꾼다
+        int id = ((Number) parsedPayload.get("id")).intValue();
+        String username = (String) parsedPayload.get("username");
+
+        return Map.of("id", id, "username", username);
+    }
 }
