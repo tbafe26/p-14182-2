@@ -83,12 +83,14 @@ public class AuthTokenServiceTest {
     }
 
     @Test
-    @DisplayName("Ut.jwt.toString 으로 JWT 만들기, {name=\"Paul\", age=23}, 그리고 Ut.jwt.isValid 로 유효성 확인")
+    @DisplayName("Ut.jwt.toString 으로 JWT 만들기, {name=\"Paul\", age=23}, 그리고 Ut.jwt.isValid 로 유효성 확인, Ut.jwt.payload 로 payload 꺼내기")
     void t3() {
+        Map<String, Object> payload = Map.of("name", "Paul", "age", 23);
+
         String jwt = Ut.jwt.toString(
                 secret,
                 expireSeconds,
-                Map.of("name", "Paul", "age", 23)
+                payload
         );
 
         assertThat(jwt).isNotBlank();
@@ -99,6 +101,9 @@ public class AuthTokenServiceTest {
         assertThat(Ut.jwt.isValid(secret.toUpperCase(), jwt)).isFalse();
         assertThat(Ut.jwt.isValid(secret, "abc.def.ghi")).isFalse();
         assertThat(Ut.jwt.isValid(secret, Ut.jwt.toString(secret, -1, Map.of("name", "Paul")))).isFalse();
+
+        assertThat(Ut.jwt.payload(secret, jwt)).containsAllEntriesOf(payload);
+        assertThat(Ut.jwt.payload(secret.toUpperCase(), jwt)).isNull();
     }
 
     @Test

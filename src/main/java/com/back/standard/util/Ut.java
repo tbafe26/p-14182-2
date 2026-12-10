@@ -6,6 +6,7 @@ import io.jsonwebtoken.security.Keys;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class Ut {
@@ -35,6 +36,21 @@ public class Ut {
             }
 
             return true;
+        }
+
+        // 유효한 토큰이면 payload 를 Map 으로, 아니면 null
+        public static Map<String, Object> payload(String secret, String jwtStr) {
+            try {
+                return new LinkedHashMap<>(
+                        Jwts.parser()
+                                .verifyWith(secretKey(secret))
+                                .build()
+                                .parseSignedClaims(jwtStr)
+                                .getPayload()
+                );
+            } catch (Exception e) {
+                return null;
+            }
         }
 
         private static SecretKey secretKey(String secret) {
