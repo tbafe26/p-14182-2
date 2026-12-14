@@ -21,7 +21,8 @@
 | 1부 | 002 ~ 018 | 글/댓글 API, 회원과 작성자, 요청자 식별, API key | stateless, 사칭, 400 vs 401, `ServiceException`, DTO | [1부. API key 인증](docs/part1-api-key.md) |
 | 2부 | 019 ~ 047 | 회원가입·로그인, Authorization header, 쓰기 API 인증·인가, Request Scope, 엔티티의 인가 규칙, 내 정보 API | 409, Bearer, 401 vs 403, Hibernate proxy, scoped proxy | [2부. 로그인과 인가](docs/part2-login-authorization.md) |
 | 3부 | 048 ~ 064 | 로그인 시 HttpOnly 쿠키 발급, header·쿠키 둘 다로 인증, 로그아웃, Swagger 인증 | XSS, localStorage vs 쿠키, `Set-Cookie`, HttpOnly, Path, `Max-Age=0`, profile | [3부. HttpOnly 쿠키](docs/part3-httponly-cookie.md) |
-| 4부 (진행 중) | 065 ~ 078 | JWT Access Token 발급, Access Token 우선 인증 | JWT, 서명과 secret, jjwt, 만료, API key 와 Access Token 함께 쓰기 | [4부. Access Token (JWT)](docs/part4-access-token.md) |
+| 4부 | 065 ~ 088 | JWT Access Token 발급, DB 조회 없는 인증, 만료된 토큰 재발급 | JWT, 서명과 secret, jjwt, 만료, Refresh Token, claim | [4부. Access Token (JWT)](docs/part4-access-token.md) |
+| 5부 (진행 중) | 089 ~ 108 | 관리자 API, Spring Security 도입, 비밀번호 BCrypt, 인증 필터 | 403, 입구컷, 필터 체인, CSRF·SameSite, 단방향 해시, 순환 참조 | [5부. 관리자 API 와 Spring Security](docs/part5-spring-security.md) |
 
 ## 기술 스택과 실행 방법
 
@@ -32,7 +33,8 @@
 | 편의 도구 | Lombok, Spring Boot DevTools |
 | 데이터 | Spring Data JPA, H2 (개발용 파일 DB / 테스트용 메모리 DB), H2 콘솔 |
 | 검증 | Bean Validation |
-| 테스트 | JUnit 5, MockMvc |
+| 보안 | Spring Security, jjwt 0.13.0 (JWT) |
+| 테스트 | JUnit 5, MockMvc, Mockito |
 | API 문서 | SpringDoc OpenAPI 3.2.0 (Swagger UI) |
 
 실행:
@@ -77,12 +79,14 @@ curl -X POST "http://localhost:8080/api/v1/members/login" -H "Content-Type: appl
 curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API key} {Access Token}" -H "Content-Type: application/json" -d '{"title": "제목", "content": "내용"}'
 ```
 
-3. Access Token 이 유효하면 그 회원으로, 없거나 만료·위조됐으면 API key 의 회원으로 인증합니다.
-4. 로그아웃(`DELETE /api/v1/members/logout`)하면 두 쿠키를 지웁니다. 서버의 API key 와 이미 발급한 Access Token 은 그대로 유효합니다.
+3. Access Token 이 유효하면 DB 를 보지 않고 토큰 안의 회원 정보로 인증합니다. 없거나 만료·위조됐으면 API key 의 회원으로 인증하고, Access Token 을 보냈었다면 새 토큰을 `accessToken` 쿠키와 `Authorization` 응답 header 로 내려줍니다.
+4. 인증 정보를 보낸 요청은 컨트롤러에 닿기 전에 인증 필터가 먼저 확인합니다. 틀리면 그 자리에서 401 을 받습니다.
+5. 로그아웃(`DELETE /api/v1/members/logout`)하면 두 쿠키를 지웁니다. 서버의 API key 와 이미 발급한 Access Token 은 그대로 유효합니다.
 
-- 샘플 회원: `system`, `admin`, `user1`, `user2`, `user3` (비밀번호 모두 `1234`). 회원가입은 `POST /api/v1/members`.
-- 운영(`prod`)이 아닐 때 샘플 회원의 API key 는 username 과 같습니다. `Authorization: Bearer user1` 로 바로 시험할 수 있고, Swagger UI 의 **Authorize** 에 `user1` 을 넣어도 됩니다. 059 이전에 만든 개발 DB(`db_dev`)라면 파일을 지우고 다시 실행해야 적용됩니다.
-- 조회(GET)는 인증 없이 됩니다. 수정·삭제는 작성자 본인만 할 수 있습니다.
+- 샘플 회원: `system`, `admin`, `user1`, `user2`, `user3` (비밀번호 모두 `1234`, DB 에는 BCrypt 로 저장). 회원가입은 `POST /api/v1/members`.
+- 운영(`prod`)이 아닐 때 샘플 회원의 API key 는 username 과 같습니다. `Authorization: Bearer user1` 로 바로 시험할 수 있고, Swagger UI 의 **Authorize** 에 `user1` 을 넣어도 됩니다. 102 이전에 만든 개발 DB(`db_dev`)라면 비밀번호가 평문으로 남아 로그인할 수 없으므로 파일을 지우고 다시 실행합니다.
+- 글·댓글 조회(GET)는 인증 없이 됩니다. 수정·삭제는 작성자 본인만 할 수 있습니다.
+- 관리자 API(`/api/v1/adm/members`, `/api/v1/adm/members/{id}`, `/api/v1/adm/posts/count`)는 `system`, `admin` 만 쓸 수 있습니다.
 
 | 상황 | 응답 |
 |---|---|
@@ -91,6 +95,7 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 | Access Token 이 없거나 유효하지 않고, API key 도 존재하지 않음 | 401 `401-3` `API 키가 유효하지 않습니다.` |
 | 작성자가 아닌데 수정 | 403 `403-1` `1번 글 수정 권한이 없습니다.` 등 |
 | 작성자가 아닌데 삭제 | 403 `403-2` `1번 글 삭제 권한이 없습니다.` 등 |
+| 관리자가 아닌데 관리자 API | 403 `403-3` `관리자만 이용할 수 있습니다.` |
 
 ## 문제 추적
 
@@ -114,16 +119,24 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 | 수정·삭제 권한 실패가 같은 코드(403-1)다 | [`033`](https://github.com/tbafe26/p-14182-2/commit/033) | [`045`](https://github.com/tbafe26/p-14182-2/commit/045) 삭제는 403-2 |
 | API key 를 localStorage 에 두면 XSS 스크립트가 읽어 간다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) HttpOnly 쿠키로 발급 — 단, 응답 body 의 `apiKey` 를 저장하지 않아야 함 |
 | 쿠키만 보낸 요청은 인증되지 않는다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) header 가 없으면 쿠키에서 API key 를 찾음 |
-| 인증이 필요한 메서드마다 `rq.getActor()` 를 직접 불러야 한다 | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | 남음 — 빠뜨리면 그 API 는 인증 없이 열린다 |
-| 비밀번호를 평문으로 저장·비교한다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | 남음 |
+| 인증이 필요한 메서드마다 `rq.getActor()` 를 직접 불러야 한다 | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | 남음 — [`105`](https://github.com/tbafe26/p-14182-2/commit/105) 부터 잘못된 인증 정보는 필터가 먼저 거절하지만, 인증 정보가 없는 요청은 그대로 컨트롤러까지 온다 |
+| 비밀번호를 평문으로 저장·비교한다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | [`102`](https://github.com/tbafe26/p-14182-2/commit/102) BCrypt 로 저장하고 `matches` 로 비교 |
 | API key 가 만료되지 않는다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 유출되면 계속 쓸 수 있다 |
 | 동시 가입 시 unique 제약 위반이 500 으로 나간다 | [`022`](https://github.com/tbafe26/p-14182-2/commit/022) | 남음 — `DataIntegrityViolationException` 처리 없음 |
-| 쿠키 인증은 CSRF 에 노출된다 | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) | 남음 — `SameSite` 를 지정하지 않음 |
+| 쿠키 인증은 CSRF 에 노출된다 | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) | 남음 — `SameSite` 를 지정하지 않았고, [`100`](https://github.com/tbafe26/p-14182-2/commit/100) 에서 CSRF 토큰 검사도 껐다 |
 | 쿠키에 `Secure` 속성과 만료가 없다 | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) | 남음 — HTTP 에도 실리고, 브라우저를 닫으면 사라짐 |
 | 로그아웃(쿠키 삭제)이 없다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | [`062`](https://github.com/tbafe26/p-14182-2/commit/062) 같은 이름·Path 의 쿠키를 `Max-Age=0` 으로 덮어씀 |
 | 로그아웃해도 API key·Access Token 은 서버에서 유효하다 | [`062`](https://github.com/tbafe26/p-14182-2/commit/062) | 남음 — 쿠키만 지움 |
 | 개발 중 요청마다 UUID API key 를 찾아 복사해야 한다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`059`](https://github.com/tbafe26/p-14182-2/commit/059) 샘플 회원 API key 를 username 으로, [`060`](https://github.com/tbafe26/p-14182-2/commit/060) 운영에서는 제외 |
 | Swagger UI 에서 header 인증을 시험할 수 없다 | [`027`](https://github.com/tbafe26/p-14182-2/commit/027) | [`063`](https://github.com/tbafe26/p-14182-2/commit/063) `@SecurityScheme` 으로 Authorize 버튼 |
-| 인증할 때마다 API key 로 DB 를 조회한다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`077`](https://github.com/tbafe26/p-14182-2/commit/077) Access Token 을 먼저 확인 — 단, 아직 `findById` 로 조회함 |
-| 만료된 Access Token 을 다시 발급하지 않는다 | [`077`](https://github.com/tbafe26/p-14182-2/commit/077) | 남음 — 20분 뒤에는 매 요청이 API key 로 조회 |
+| 인증할 때마다 API key 로 DB 를 조회한다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`077`](https://github.com/tbafe26/p-14182-2/commit/077) Access Token 을 먼저 확인 → [`081`](https://github.com/tbafe26/p-14182-2/commit/081) payload 로 회원 객체를 만들어 DB 조회 없이 인증 |
+| 만료된 Access Token 을 다시 발급하지 않는다 | [`077`](https://github.com/tbafe26/p-14182-2/commit/077) | [`087`](https://github.com/tbafe26/p-14182-2/commit/087) API key 로 인증하면서 새 토큰 발급 → [`107`](https://github.com/tbafe26/p-14182-2/commit/107) 인증 필터 한곳에서 발급 |
+| Access Token 으로 인증하면 응답의 작성자 이름이 비어 있다 | [`081`](https://github.com/tbafe26/p-14182-2/commit/081) | [`083`](https://github.com/tbafe26/p-14182-2/commit/083) 토큰에 `name` claim 추가 |
+| 토큰으로 만든 회원으로는 내 정보의 가입일을 알 수 없다 | [`084`](https://github.com/tbafe26/p-14182-2/commit/084) | [`085`](https://github.com/tbafe26/p-14182-2/commit/085) 내 정보는 DB 에서 다시 읽음 |
+| 탈퇴·정지한 회원도 토큰이 만료될 때까지 인증된다 | [`081`](https://github.com/tbafe26/p-14182-2/commit/081) | 남음 — 토큰 경로는 DB 를 보지 않음 |
+| 관리자 API 를 누구나 쓸 수 있다 | [`090`](https://github.com/tbafe26/p-14182-2/commit/090) | [`096`](https://github.com/tbafe26/p-14182-2/commit/096) `checkAdmin()` 으로 403-3 |
+| 관리자를 아이디(`system`, `admin`)로 정한다 | [`096`](https://github.com/tbafe26/p-14182-2/commit/096) | 남음 — 역할 컬럼이 없음 |
+| Spring Security 를 넣으면 모든 요청이 막힌다 | [`099`](https://github.com/tbafe26/p-14182-2/commit/099) | [`100`](https://github.com/tbafe26/p-14182-2/commit/100) `SecurityConfig` 로 모두 허용 — 단, 아직 Spring Security 는 아무것도 판단하지 않음 |
+| 잘못된 인증 정보도 컨트롤러까지 들어온다 | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | [`105`](https://github.com/tbafe26/p-14182-2/commit/105) 인증 필터가 먼저 확인하고 RsData JSON 으로 거절 |
+| 필터와 `Rq` 가 같은 요청을 두 번 인증한다 | [`105`](https://github.com/tbafe26/p-14182-2/commit/105) | 남음 — 필터가 찾은 회원을 버림 |
 | JWT secret 이 저장소(`application.yaml`)에 있다 | [`073`](https://github.com/tbafe26/p-14182-2/commit/073) | 남음 — 학습용 |
