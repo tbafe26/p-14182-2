@@ -264,7 +264,9 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().handlerType(ApiV1PostController.class))
                 .andExpect(handler().methodName("write"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.authorId").value(actor.getId()));
+                .andExpect(jsonPath("$.data.authorId").value(actor.getId()))
+                // 토큰으로 만든 회원 객체에도 응답에 보여 줄 이름은 있어야 한다
+                .andExpect(jsonPath("$.data.authorName").value(actor.getName()));
     }
 
     @Test
