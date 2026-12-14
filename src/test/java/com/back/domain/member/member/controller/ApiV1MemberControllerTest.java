@@ -348,6 +348,28 @@ public class ApiV1MemberControllerTest {
     }
 
     @Test
+    @DisplayName("내 정보, accessToken 으로 조회해도 DB 에 있는 최신 회원 정보가 나온다")
+    void t15() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+        String accessToken = memberService.genAccessToken(actor);
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " " + accessToken)
+                )
+                .andDo(print());
+
+        // 토큰에는 가입일·수정일이 없으므로, 내 정보처럼 정확해야 하는 응답은 DB 에서 읽어야 한다
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(jsonPath("$.data.createDate").value(Matchers.startsWith(actor.getCreateDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.data.modifyDate").value(Matchers.startsWith(actor.getModifyDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.data.name").value(actor.getName()));
+    }
+
+    @Test
     @DisplayName("로그아웃")
     void t11() throws Exception {
         ResultActions resultActions = mvc
