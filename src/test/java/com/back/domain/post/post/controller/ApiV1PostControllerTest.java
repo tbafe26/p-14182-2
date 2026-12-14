@@ -13,12 +13,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -32,7 +38,8 @@ public class ApiV1PostControllerTest {
     private MockMvc mvc;
     @Autowired
     private PostService postService;
-    @Autowired
+    // 실제 MemberService 를 감싸서, 요청 처리 중 어떤 메서드가 불렸는지 확인할 수 있게 한다
+    @MockitoSpyBean
     private MemberService memberService;
 
 
@@ -288,6 +295,35 @@ public class ApiV1PostControllerTest {
                 .andExpect(handler().methodName("write"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.authorId").value(actor.getId()));
+    }
+
+    @Test
+    @DisplayName("글 작성, accessToken 이 유효하면 회원을 DB 에서 찾지 않는다")
+    void t17() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+        String actorAccessToken = memberService.genAccessToken(actor);
+
+        // 위 준비 과정의 호출 기록은 지우고, 요청을 처리하는 동안의 호출만 본다
+        clearInvocations(memberService);
+
+        mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " " + actorAccessToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print())
+                .andExpect(status().isCreated());
+
+        // 토큰의 서명만 확인하고 payload 로 회원을 만들어야 한다
+        verify(memberService, never()).findById(anyInt());
+        verify(memberService, never()).findByApiKey(anyString());
     }
 
 
