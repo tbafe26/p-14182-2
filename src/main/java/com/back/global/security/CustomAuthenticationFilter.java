@@ -1,12 +1,18 @@
 package com.back.global.security;
 
+import com.back.domain.member.member.entity.Member;
+import com.back.global.exception.ServiceException;
+import com.back.global.rq.Rq;
+import com.back.global.rsData.RsData;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 
@@ -15,11 +21,66 @@ import java.io.IOException;
 @Component
 @RequiredArgsConstructor
 public class CustomAuthenticationFilter extends OncePerRequestFilter {
+    private final Rq rq;
+    private final JsonMapper jsonMapper;
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         logger.debug("Processing request for " + request.getRequestURI());
 
-        // 다음 필터(결국 컨트롤러)로 요청을 넘긴다. 부르지 않으면 요청이 여기서 끝난다
+        try {
+            work(request, response, filterChain);
+        } catch (ServiceException e) {
+            // 필터는 컨트롤러 밖이라 GlobalExceptionHandler 가 잡지 못한다. 같은 모양의 응답을 여기서 직접 쓴다
+            RsData<Void> rsData = e.getRsData();
+
+            response.setStatus(rsData.statusCode());
+            // charset 을 정하지 않으면 한글 msg 가 깨진다
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write(jsonMapper.writeValueAsString(rsData));
+        }
+    }
+
+    private void work(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+        // API 요청이 아니면 (H2 콘솔, Swagger 화면 등) 인증하지 않는다
+        if (!request.getRequestURI().startsWith("/api/")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // 로그인·로그아웃·회원가입은 예전 쿠키가 남아 있어도 막히면 안 된다
+        if (isAuthFree(request)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        Rq.AuthTokens authTokens = rq.getAuthTokens();
+
+        // 인증 정보가 없으면 판단을 컨트롤러에 맡긴다 (글 목록처럼 로그인 없이 쓰는 API 도 있다)
+        if (authTokens.isEmpty()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        if (authTokens.apiKey().isBlank())
+            throw new ServiceException("401-1", "로그인 후 이용해주세요.");
+
+        // 인증 정보를 보냈다면 여기서 확인하고, 틀리면 컨트롤러까지 가지 않고 거절한다
+        Member actor = rq.findByAccessToken(authTokens.accessToken())
+                .orElseGet(() -> rq.findByApiKey(authTokens.apiKey()));
+
+        logger.debug("actor : " + actor.getUsername());
+
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isAuthFree(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String method = request.getMethod();
+
+        return uri.equals("/api/v1/members/login")
+                || uri.equals("/api/v1/members/logout")
+                || (uri.equals("/api/v1/members") && method.equals("POST"));
     }
 }

@@ -23,13 +23,16 @@ public class Rq {
     private final HttpServletRequest req;
     private final HttpServletResponse resp;
 
-    // Authorization: Bearer {apiKey} {accessToken} 헤더, 없으면 apiKey·accessToken 쿠키로 현재 요청을 보낸 회원을 찾는다
-    // apiKey 는 필수, accessToken 은 선택이다
-    public Member getActor() {
-        String headerAuthorization = getHeader("Authorization", "");
+    // 요청에 실린 인증 정보. 없으면 빈 문자열
+    public record AuthTokens(String apiKey, String accessToken) {
+        public boolean isEmpty() {
+            return apiKey.isBlank() && accessToken.isBlank();
+        }
+    }
 
-        String apiKey;
-        String accessToken;
+    // Authorization: Bearer {apiKey} {accessToken} 헤더, 없으면 apiKey·accessToken 쿠키에서 꺼낸다
+    public AuthTokens getAuthTokens() {
+        String headerAuthorization = getHeader("Authorization", "");
 
         if (!headerAuthorization.isBlank()) {
             // 헤더가 있으면 헤더가 우선 (앱)
@@ -38,24 +41,34 @@ public class Rq {
 
             String[] tokens = headerAuthorization.substring("Bearer ".length()).trim().split(" ", 2);
 
-            apiKey = tokens[0];
-            accessToken = tokens.length == 2 ? tokens[1].trim() : "";
-        } else {
-            // 헤더가 없으면 브라우저가 자동으로 보낸 쿠키를 본다 (웹)
-            apiKey = getCookieValue("apiKey", "");
-            accessToken = getCookieValue("accessToken", "");
+            return new AuthTokens(
+                    tokens[0],
+                    tokens.length == 2 ? tokens[1].trim() : ""
+            );
         }
+
+        // 헤더가 없으면 브라우저가 자동으로 보낸 쿠키를 본다 (웹)
+        return new AuthTokens(
+                getCookieValue("apiKey", ""),
+                getCookieValue("accessToken", "")
+        );
+    }
+
+    // 현재 요청을 보낸 회원. apiKey 는 필수, accessToken 은 선택이다
+    public Member getActor() {
+        AuthTokens authTokens = getAuthTokens();
+        String apiKey = authTokens.apiKey();
+        String accessToken = authTokens.accessToken();
 
         if (apiKey.isBlank())
             throw new ServiceException("401-1", "로그인 후 이용해주세요.");
 
-        // 1. accessToken 이 유효하면 그 안의 회원 id 로 찾는다 (서명만 확인하면 되므로 먼저 본다)
+        // 1. accessToken 이 유효하면 그 안의 회원 정보로 만든다 (서명만 확인하면 되므로 먼저 본다)
         Member member = findByAccessToken(accessToken).orElse(null);
 
         // 2. accessToken 이 없거나 만료·위조됐으면 apiKey 로 찾는다
         if (member == null) {
-            member = memberService.findByApiKey(apiKey)
-                    .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+            member = findByApiKey(apiKey);
 
             // 3. 토큰을 보냈는데 쓸 수 없었다면 새로 발급한다 (웹은 쿠키, 앱은 응답 헤더로 받는다)
             if (!accessToken.isBlank()) {
@@ -69,7 +82,7 @@ public class Rq {
         return member;
     }
 
-    private Optional<Member> findByAccessToken(String accessToken) {
+    public Optional<Member> findByAccessToken(String accessToken) {
         if (accessToken.isBlank()) return Optional.empty();
 
         Map<String, Object> payload = memberService.payload(accessToken);
@@ -82,6 +95,11 @@ public class Rq {
 
         // 서명이 맞으면 payload 를 믿고 DB 조회 없이 회원 객체를 만든다
         return Optional.of(new Member(id, username, name));
+    }
+
+    public Member findByApiKey(String apiKey) {
+        return memberService.findByApiKey(apiKey)
+                .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
     }
 
     // 이름이 name 인 헤더 값, 없거나 비어 있으면 defaultValue
@@ -103,12 +121,12 @@ public class Rq {
                 .orElse(defaultValue);
     }
 
-    // 응답에 Set-Cookie 헤더를 붙인다
     // 응답 헤더를 정한다
     public void setHeader(String name, String value) {
         resp.setHeader(name, value);
     }
 
+    // 응답에 Set-Cookie 헤더를 붙인다
     // 값이 null 이거나 비어 있으면 그 쿠키를 지우라는 뜻으로 본다
     public void setCookie(String name, String value) {
         if (value == null) value = "";
