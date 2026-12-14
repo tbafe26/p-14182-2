@@ -29,12 +29,17 @@ public class ApiV1AdmMemberControllerTest {
     @Autowired
     private MemberService memberService;
 
+    private String adminApiKey() {
+        return memberService.findByUsername("admin").get().getApiKey();
+    }
+
     @Test
     @DisplayName("회원 다건조회")
     void t1() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members")
+                                .header("Authorization", "Bearer " + adminApiKey())
                 )
                 .andDo(print());
 
@@ -67,6 +72,7 @@ public class ApiV1AdmMemberControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + member.getId())
+                                .header("Authorization", "Bearer " + adminApiKey())
                 )
                 .andDo(print());
 
@@ -87,6 +93,7 @@ public class ApiV1AdmMemberControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + Integer.MAX_VALUE)
+                                .header("Authorization", "Bearer " + adminApiKey())
                 )
                 .andDo(print());
 
@@ -95,5 +102,60 @@ public class ApiV1AdmMemberControllerTest {
                 .andExpect(handler().methodName("getItem"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.resultCode").value("404-1"));
+    }
+
+    @Test
+    @DisplayName("회원 다건조회, 관리자가 아니면 403-3")
+    void t4() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members")
+                                .header("Authorization", "Bearer " + actor.getApiKey())
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
+                .andExpect(handler().methodName("getItems"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-3"))
+                .andExpect(jsonPath("$.msg").value("관리자만 이용할 수 있습니다."));
+    }
+
+    @Test
+    @DisplayName("회원 단건조회, 관리자가 아니면 403-3")
+    void t5() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members/" + actor.getId())
+                                .header("Authorization", "Bearer " + actor.getApiKey())
+                )
+                .andDo(print());
+
+        // 자기 자신의 정보라도 관리자 API 로는 볼 수 없다
+        resultActions
+                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
+                .andExpect(handler().methodName("getItem"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resultCode").value("403-3"))
+                .andExpect(jsonPath("$.msg").value("관리자만 이용할 수 있습니다."));
+    }
+
+    @Test
+    @DisplayName("회원 다건조회, 로그인하지 않으면 401-1")
+    void t6() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/adm/members")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.resultCode").value("401-1"));
     }
 }
