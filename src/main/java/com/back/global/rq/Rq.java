@@ -56,6 +56,14 @@ public class Rq {
         if (member == null) {
             member = memberService.findByApiKey(apiKey)
                     .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+
+            // 3. 토큰을 보냈는데 쓸 수 없었다면 새로 발급한다 (웹은 쿠키, 앱은 응답 헤더로 받는다)
+            if (!accessToken.isBlank()) {
+                String newAccessToken = memberService.genAccessToken(member);
+
+                setCookie("accessToken", newAccessToken);
+                setHeader("Authorization", newAccessToken);
+            }
         }
 
         return member;
@@ -96,6 +104,11 @@ public class Rq {
     }
 
     // 응답에 Set-Cookie 헤더를 붙인다
+    // 응답 헤더를 정한다
+    public void setHeader(String name, String value) {
+        resp.setHeader(name, value);
+    }
+
     // 값이 null 이거나 비어 있으면 그 쿠키를 지우라는 뜻으로 본다
     public void setCookie(String name, String value) {
         if (value == null) value = "";
