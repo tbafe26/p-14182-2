@@ -1,6 +1,7 @@
 package com.back.domain.member.member.controller;
 
 import com.back.domain.member.member.dto.MemberDto;
+import com.back.domain.member.member.dto.MemberWithUsernameDto;
 import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.service.MemberService;
 import com.back.global.exception.ServiceException;
@@ -122,14 +123,10 @@ public class ApiV1MemberController {
     @GetMapping("/me")
     @Transactional(readOnly = true)
     @Operation(summary = "내 정보")
-    public RsData<MemberDto> me() {
+    public MemberWithUsernameDto me() {
         // getActor() 는 토큰 정보만으로 만든 회원일 수 있으므로, 최신 정보가 필요한 여기서는 DB 에서 다시 읽는다
         Member actor = memberService.findById(rq.getActor().getId()).get();
 
-        return new RsData<>(
-                "200-1",
-                "%s님의 정보입니다.".formatted(actor.getName()),
-                new MemberDto(actor)
-        );
+        return new MemberWithUsernameDto(actor);
     }
 }
