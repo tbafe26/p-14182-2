@@ -69,9 +69,10 @@ public class Rq {
         if (payload == null) return Optional.empty();
 
         int id = (int) payload.get("id");
+        String username = (String) payload.get("username");
 
-        // 임시: 아직은 id 로 DB 를 조회한다. 토큰의 값만으로 회원 객체를 만들면 이 조회도 없앨 수 있다
-        return memberService.findById(id);
+        // 서명이 맞으면 payload 를 믿고 DB 조회 없이 회원 객체를 만든다
+        return Optional.of(new Member(id, username));
     }
 
     // 이름이 name 인 헤더 값, 없거나 비어 있으면 defaultValue

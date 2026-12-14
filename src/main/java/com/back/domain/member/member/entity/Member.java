@@ -26,6 +26,12 @@ public class Member extends BaseEntity {
         this.apiKey = UUID.randomUUID().toString();
     }
 
+    // DB 를 거치지 않고 Access Token 의 payload 만으로 회원 객체를 만든다 (영속 상태가 아님)
+    public Member(int id, String username) {
+        setId(id);
+        this.username = username;
+    }
+
     public String getName() {
         return nickname;
     }
