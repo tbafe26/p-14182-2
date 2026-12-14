@@ -70,9 +70,10 @@ public class Rq {
 
         int id = (int) payload.get("id");
         String username = (String) payload.get("username");
+        String name = (String) payload.get("name");
 
         // 서명이 맞으면 payload 를 믿고 DB 조회 없이 회원 객체를 만든다
-        return Optional.of(new Member(id, username));
+        return Optional.of(new Member(id, username, name));
     }
 
     // 이름이 name 인 헤더 값, 없거나 비어 있으면 defaultValue

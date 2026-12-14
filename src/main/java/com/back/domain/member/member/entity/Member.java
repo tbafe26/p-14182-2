@@ -27,9 +27,10 @@ public class Member extends BaseEntity {
     }
 
     // DB 를 거치지 않고 Access Token 의 payload 만으로 회원 객체를 만든다 (영속 상태가 아님)
-    public Member(int id, String username) {
+    public Member(int id, String username, String nickname) {
         setId(id);
         this.username = username;
+        this.nickname = nickname;
     }
 
     public String getName() {
