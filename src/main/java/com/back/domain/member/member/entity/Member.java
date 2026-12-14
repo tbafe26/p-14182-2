@@ -1,5 +1,6 @@
 package com.back.domain.member.member.entity;
 
+import com.back.global.exception.ServiceException;
 import com.back.global.jpa.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -39,5 +40,16 @@ public class Member extends BaseEntity {
 
     public void modifyApiKey(String apiKey) {
         this.apiKey = apiKey;
+    }
+
+    // 지금은 역할 컬럼이 없으므로 아이디로 관리자를 정한다 (토큰으로 만든 회원 객체에도 username 은 있다)
+    public boolean isAdmin() {
+        return "system".equals(username) || "admin".equals(username);
+    }
+
+    // 관리자 API 에서 actor.checkAdmin() 으로 부른다
+    public void checkAdmin() {
+        if (!isAdmin())
+            throw new ServiceException("403-3", "관리자만 이용할 수 있습니다.");
     }
 }
