@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -35,6 +36,8 @@ public class ApiV1MemberControllerTest {
     private MemberService memberService;
     @Value("${custom.jwt.secretKey}")
     private String secret;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Test
     @DisplayName("회원가입")
@@ -451,6 +454,32 @@ public class ApiV1MemberControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(cookie().doesNotExist("accessToken"))
                 .andExpect(header().doesNotExist("Authorization"));
+    }
+
+    @Test
+    @DisplayName("회원가입하면 비밀번호를 암호화해서 저장한다")
+    void t19() throws Exception {
+        mvc
+                .perform(
+                        post("/api/v1/members")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "username": "usernew",
+                                            "password": "1234",
+                                            "nickname": "무명"
+                                        }
+                                        """)
+                )
+                .andDo(print())
+                .andExpect(status().isCreated());
+
+        Member member = memberService.findByUsername("usernew").get();
+
+        // DB 가 털려도 원래 비밀번호를 알 수 없어야 한다
+        assertThat(member.getPassword()).isNotEqualTo("1234");
+        // 저장된 값은 되돌릴 수 없지만, 입력한 비밀번호가 맞는지는 확인할 수 있다
+        assertThat(passwordEncoder.matches("1234", member.getPassword())).isTrue();
     }
 
     @Test
