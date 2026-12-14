@@ -22,6 +22,8 @@ springdoc:
   default-produces-media-type: application/json;charset=UTF-8
 logging:
   level:
+    # 우리 코드의 logger.debug 를 보이게 한다
+    com.back: DEBUG
     org.hibernate.orm.jdbc.bind: TRACE
     org.hibernate.orm.jdbc.extract: TRACE
     org.springframework.transaction.interceptor: TRACE
