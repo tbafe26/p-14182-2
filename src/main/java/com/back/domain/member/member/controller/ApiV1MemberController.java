@@ -123,7 +123,8 @@ public class ApiV1MemberController {
     @Transactional(readOnly = true)
     @Operation(summary = "내 정보")
     public RsData<MemberDto> me() {
-        Member actor = rq.getActor();
+        // getActor() 는 토큰 정보만으로 만든 회원일 수 있으므로, 최신 정보가 필요한 여기서는 DB 에서 다시 읽는다
+        Member actor = memberService.findById(rq.getActor().getId()).get();
 
         return new RsData<>(
                 "200-1",
