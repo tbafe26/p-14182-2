@@ -370,6 +370,53 @@ public class ApiV1MemberControllerTest {
     }
 
     @Test
+    @DisplayName("accessToken 이 유효하지 않으면 apiKey 로 인증한 뒤 새 accessToken 을 쿠키와 응답 헤더로 준다")
+    void t16() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " wrong-access-token")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(result -> {
+                    // 웹은 쿠키로, 앱은 응답 헤더로 새 토큰을 받는다
+                    Cookie accessTokenCookie = result.getResponse().getCookie("accessToken");
+                    assertThat(accessTokenCookie).isNotNull();
+                    assertThat(accessTokenCookie.getValue()).isNotBlank();
+                    assertThat(accessTokenCookie.getPath()).isEqualTo("/");
+                    assertThat(accessTokenCookie.isHttpOnly()).isTrue();
+
+                    String headerAuthorization = result.getResponse().getHeader("Authorization");
+                    assertThat(headerAuthorization).isEqualTo(accessTokenCookie.getValue());
+
+                    // 새 토큰은 이 회원의 것이어야 한다
+                    assertThat(memberService.payload(headerAuthorization).get("id")).isEqualTo(actor.getId());
+                });
+    }
+
+    @Test
+    @DisplayName("accessToken 없이 apiKey 만 보내면 새 accessToken 을 주지 않는다")
+    void t17() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/members/me")
+                                .header("Authorization", "Bearer user1")
+                )
+                .andDo(print());
+
+        // 토큰을 쓰지 않는 클라이언트에게는 굳이 발급하지 않는다
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(cookie().doesNotExist("accessToken"))
+                .andExpect(header().doesNotExist("Authorization"));
+    }
+
+    @Test
     @DisplayName("로그아웃")
     void t11() throws Exception {
         ResultActions resultActions = mvc
