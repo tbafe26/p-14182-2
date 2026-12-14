@@ -4,6 +4,7 @@ import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.repository.MemberRepository;
 import com.back.global.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Optional;
 public class MemberService {
     private final AuthTokenService authTokenService;
     private final MemberRepository memberRepository;
+    private final PasswordEncoder passwordEncoder;
 
     public long count() {
         return memberRepository.count();
@@ -27,9 +29,16 @@ public class MemberService {
                     throw new ServiceException("409-1", "이미 존재하는 아이디입니다.");
                 });
 
-        Member member = new Member(username, password, nickname);
+        // 원래 비밀번호 대신 되돌릴 수 없게 바꾼 값을 저장한다
+        Member member = new Member(username, passwordEncoder.encode(password), nickname);
 
         return memberRepository.save(member);
+    }
+
+    // 저장된 값은 되돌릴 수 없으므로 equals 가 아니라 matches 로 비교한다
+    public void checkPassword(Member member, String rawPassword) {
+        if (!passwordEncoder.matches(rawPassword, member.getPassword()))
+            throw new ServiceException("401-2", "비밀번호가 일치하지 않습니다.");
     }
 
     public Optional<Member> findByUsername(String username) {
