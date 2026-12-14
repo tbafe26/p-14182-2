@@ -209,12 +209,11 @@ public class ApiV1MemberControllerTest {
                 .andExpect(handler().handlerType(ApiV1MemberController.class))
                 .andExpect(handler().methodName("me"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.resultCode").value("200-1"))
-                .andExpect(jsonPath("$.msg").value("%s님의 정보입니다.".formatted(actor.getName())))
-                .andExpect(jsonPath("$.data.id").value(actor.getId()))
-                .andExpect(jsonPath("$.data.createDate").value(Matchers.startsWith(actor.getCreateDate().toString().substring(0, 20))))
-                .andExpect(jsonPath("$.data.modifyDate").value(Matchers.startsWith(actor.getModifyDate().toString().substring(0, 20))))
-                .andExpect(jsonPath("$.data.name").value(actor.getName()));
+                .andExpect(jsonPath("$.id").value(actor.getId()))
+                .andExpect(jsonPath("$.createDate").value(Matchers.startsWith(actor.getCreateDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.modifyDate").value(Matchers.startsWith(actor.getModifyDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.username").value(actor.getUsername()))
+                .andExpect(jsonPath("$.name").value(actor.getName()));
     }
 
     @Test
@@ -251,10 +250,8 @@ public class ApiV1MemberControllerTest {
                 .andExpect(handler().handlerType(ApiV1MemberController.class))
                 .andExpect(handler().methodName("me"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.resultCode").value("200-1"))
-                .andExpect(jsonPath("$.msg").value("%s님의 정보입니다.".formatted(actor.getName())))
-                .andExpect(jsonPath("$.data.id").value(actor.getId()))
-                .andExpect(jsonPath("$.data.name").value(actor.getName()));
+                .andExpect(jsonPath("$.id").value(actor.getId()))
+                .andExpect(jsonPath("$.name").value(actor.getName()));
     }
 
     @Test
@@ -273,7 +270,7 @@ public class ApiV1MemberControllerTest {
 
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(headerActor.getId()));
+                .andExpect(jsonPath("$.id").value(headerActor.getId()));
     }
 
     @Test
@@ -291,7 +288,7 @@ public class ApiV1MemberControllerTest {
 
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(actor.getId()));
+                .andExpect(jsonPath("$.id").value(actor.getId()));
     }
 
     @Test
@@ -312,7 +309,7 @@ public class ApiV1MemberControllerTest {
 
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(accessTokenOwner.getId()));
+                .andExpect(jsonPath("$.id").value(accessTokenOwner.getId()));
     }
 
     @Test
@@ -329,7 +326,7 @@ public class ApiV1MemberControllerTest {
 
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(actor.getId()));
+                .andExpect(jsonPath("$.id").value(actor.getId()));
     }
 
     @Test
@@ -350,7 +347,7 @@ public class ApiV1MemberControllerTest {
 
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(accessTokenOwner.getId()));
+                .andExpect(jsonPath("$.id").value(accessTokenOwner.getId()));
     }
 
     @Test
@@ -369,10 +366,11 @@ public class ApiV1MemberControllerTest {
         // 토큰에는 가입일·수정일이 없으므로, 내 정보처럼 정확해야 하는 응답은 DB 에서 읽어야 한다
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(actor.getId()))
-                .andExpect(jsonPath("$.data.createDate").value(Matchers.startsWith(actor.getCreateDate().toString().substring(0, 20))))
-                .andExpect(jsonPath("$.data.modifyDate").value(Matchers.startsWith(actor.getModifyDate().toString().substring(0, 20))))
-                .andExpect(jsonPath("$.data.name").value(actor.getName()));
+                .andExpect(jsonPath("$.id").value(actor.getId()))
+                .andExpect(jsonPath("$.createDate").value(Matchers.startsWith(actor.getCreateDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.modifyDate").value(Matchers.startsWith(actor.getModifyDate().toString().substring(0, 20))))
+                .andExpect(jsonPath("$.username").value(actor.getUsername()))
+                .andExpect(jsonPath("$.name").value(actor.getName()));
     }
 
     @Test
@@ -429,7 +427,7 @@ public class ApiV1MemberControllerTest {
 
         resultActions
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(actor.getId()))
+                .andExpect(jsonPath("$.id").value(actor.getId()))
                 .andExpect(result -> {
                     String newAccessToken = result.getResponse().getCookie("accessToken").getValue();
 
