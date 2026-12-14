@@ -67,17 +67,8 @@ public class Rq {
         Member member = findByAccessToken(accessToken).orElse(null);
 
         // 2. accessToken 이 없거나 만료·위조됐으면 apiKey 로 찾는다
-        if (member == null) {
-            member = findByApiKey(apiKey);
-
-            // 3. 토큰을 보냈는데 쓸 수 없었다면 새로 발급한다 (웹은 쿠키, 앱은 응답 헤더로 받는다)
-            if (!accessToken.isBlank()) {
-                String newAccessToken = memberService.genAccessToken(member);
-
-                setCookie("accessToken", newAccessToken);
-                setHeader("Authorization", newAccessToken);
-            }
-        }
+        // 토큰 재발급은 인증 필터가 이미 했으므로 여기서는 하지 않는다
+        if (member == null) member = findByApiKey(apiKey);
 
         return member;
     }
@@ -100,6 +91,14 @@ public class Rq {
     public Member findByApiKey(String apiKey) {
         return memberService.findByApiKey(apiKey)
                 .orElseThrow(() -> new ServiceException("401-3", "API 키가 유효하지 않습니다."));
+    }
+
+    // 토큰을 보냈는데 쓸 수 없었을 때 새로 발급한다 (웹은 쿠키, 앱은 응답 헤더로 받는다)
+    public void refreshAccessToken(Member member) {
+        String newAccessToken = memberService.genAccessToken(member);
+
+        setCookie("accessToken", newAccessToken);
+        setHeader("Authorization", newAccessToken);
     }
 
     // 이름이 name 인 헤더 값, 없거나 비어 있으면 defaultValue

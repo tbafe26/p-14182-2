@@ -67,8 +67,14 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
             throw new ServiceException("401-1", "로그인 후 이용해주세요.");
 
         // 인증 정보를 보냈다면 여기서 확인하고, 틀리면 컨트롤러까지 가지 않고 거절한다
-        Member actor = rq.findByAccessToken(authTokens.accessToken())
-                .orElseGet(() -> rq.findByApiKey(authTokens.apiKey()));
+        Member actor = rq.findByAccessToken(authTokens.accessToken()).orElse(null);
+
+        if (actor == null) {
+            actor = rq.findByApiKey(authTokens.apiKey());
+
+            // 토큰을 보냈는데 쓸 수 없었다면, 어느 API 를 부르든 여기서 한 번만 새로 발급한다
+            if (!authTokens.accessToken().isBlank()) rq.refreshAccessToken(actor);
+        }
 
         logger.debug("actor : " + actor.getUsername());
 
