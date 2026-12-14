@@ -508,4 +508,67 @@ public class ApiV1PostControllerTest {
                     .andExpect(jsonPath("$[%d].content".formatted(i)).value(post.getContent()));
         }
     }
+
+    @Test
+    @DisplayName("글 다건조회처럼 로그인이 필요 없는 API 도, 쓸 수 없는 accessToken 을 보내면 새 accessToken 을 받는다")
+    void t18() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        get("/api/v1/posts")
+                                .cookie(
+                                        new Cookie("apiKey", actor.getApiKey()),
+                                        new Cookie("accessToken", "wrong-access-token")
+                                )
+                )
+                .andDo(print());
+
+        // 컨트롤러가 rq.getActor() 를 부르지 않아도, 인증 필터를 지나면서 토큰이 새로 발급돼야 한다
+        resultActions
+                .andExpect(handler().handlerType(ApiV1PostController.class))
+                .andExpect(handler().methodName("getItems"))
+                .andExpect(status().isOk())
+                .andExpect(result -> {
+                    List<String> accessTokenSetCookies = result.getResponse().getHeaders("Set-Cookie")
+                            .stream()
+                            .filter(setCookie -> setCookie.startsWith("accessToken="))
+                            .toList();
+
+                    // 필터와 컨트롤러가 각각 발급해 Set-Cookie 가 두 번 붙으면 안 된다
+                    assertThat(accessTokenSetCookies).hasSize(1);
+                    assertThat(result.getResponse().getHeader("Authorization")).isNotBlank();
+                });
+    }
+
+    @Test
+    @DisplayName("글 작성, 쓸 수 없는 accessToken 을 보내면 새 accessToken 을 한 번만 받는다")
+    void t19() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actor.getApiKey() + " wrong-access-token")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isCreated())
+                .andExpect(result -> {
+                    List<String> accessTokenSetCookies = result.getResponse().getHeaders("Set-Cookie")
+                            .stream()
+                            .filter(setCookie -> setCookie.startsWith("accessToken="))
+                            .toList();
+
+                    assertThat(accessTokenSetCookies).hasSize(1);
+                });
+    }
 }
