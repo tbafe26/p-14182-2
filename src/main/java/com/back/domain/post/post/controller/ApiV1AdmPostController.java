@@ -1,7 +1,6 @@
 package com.back.domain.post.post.controller;
 
 import com.back.domain.post.post.service.PostService;
-import com.back.global.rq.Rq;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,9 +15,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @Tag(name = "ApiV1AdmPostController", description = "관리자용 API 글 컨트롤러")
 @SecurityRequirement(name = "bearerAuth")
+// 관리자인지는 SecurityConfig 의 /api/*/adm/** 규칙이 컨트롤러에 들어오기 전에 확인한다
 public class ApiV1AdmPostController {
     private final PostService postService;
-    private final Rq rq;
 
     public record AdmPostCountResBody(
             long all
@@ -29,8 +28,6 @@ public class ApiV1AdmPostController {
     @Transactional(readOnly = true)
     @Operation(summary = "글 통계")
     public AdmPostCountResBody count() {
-        rq.getActor().checkAdmin();
-
         return new AdmPostCountResBody(
                 postService.count()
         );
