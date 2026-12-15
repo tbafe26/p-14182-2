@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -116,9 +117,9 @@ public class ApiV1AdmMemberControllerTest {
                 )
                 .andDo(print());
 
+        // Spring Security 가 인가에서 막아 컨트롤러까지 오지 않는다
         resultActions
-                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
-                .andExpect(handler().methodName("getItems"))
+                .andExpect(result -> assertThat(result.getHandler()).isNull())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-3"))
                 .andExpect(jsonPath("$.msg").value("관리자만 이용할 수 있습니다."));
@@ -136,10 +137,9 @@ public class ApiV1AdmMemberControllerTest {
                 )
                 .andDo(print());
 
-        // 자기 자신의 정보라도 관리자 API 로는 볼 수 없다
+        // 자기 자신의 정보라도 관리자 API 로는 볼 수 없다. Spring Security 가 컨트롤러 전에 막는다
         resultActions
-                .andExpect(handler().handlerType(ApiV1AdmMemberController.class))
-                .andExpect(handler().methodName("getItem"))
+                .andExpect(result -> assertThat(result.getHandler()).isNull())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-3"))
                 .andExpect(jsonPath("$.msg").value("관리자만 이용할 수 있습니다."));
@@ -154,8 +154,11 @@ public class ApiV1AdmMemberControllerTest {
                 )
                 .andDo(print());
 
+        // 누구인지 모르면 Spring Security 가 컨트롤러 전에 막는다
         resultActions
+                .andExpect(result -> assertThat(result.getHandler()).isNull())
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.resultCode").value("401-1"));
+                .andExpect(jsonPath("$.resultCode").value("401-1"))
+                .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
     }
 }

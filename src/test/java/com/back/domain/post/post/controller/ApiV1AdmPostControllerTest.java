@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -59,9 +60,9 @@ public class ApiV1AdmPostControllerTest {
                 )
                 .andDo(print());
 
+        // Spring Security 가 인가에서 막아 컨트롤러까지 오지 않는다
         resultActions
-                .andExpect(handler().handlerType(ApiV1AdmPostController.class))
-                .andExpect(handler().methodName("count"))
+                .andExpect(result -> assertThat(result.getHandler()).isNull())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.resultCode").value("403-3"))
                 .andExpect(jsonPath("$.msg").value("관리자만 이용할 수 있습니다."));
