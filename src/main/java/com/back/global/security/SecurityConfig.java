@@ -1,27 +1,38 @@
 package com.back.global.security;
 
+import com.back.global.rsData.RsData;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
 
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final CustomAuthenticationFilter customAuthenticationFilter;
+    private final JsonMapper jsonMapper;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
         http
                 .authorizeHttpRequests(
+                        // 위에서부터 차례로 보고 처음 맞는 규칙 하나만 적용한다. 그래서 좁은 규칙을 위에 둔다
                         auth -> auth
                                 .requestMatchers("/favicon.ico").permitAll()
                                 .requestMatchers("/h2-console/**").permitAll()
-                                // 지금은 인증·인가를 우리 코드(Rq)가 하므로 Spring Security 는 모든 요청을 통과시킨다
+                                // * 는 경로 한 칸(v1, v2 …), ** 는 그 뒤의 모든 경로
+                                // 필터가 관리자에게 붙인 ROLE_ADMIN 권한이 있어야 들어갈 수 있다
+                                .requestMatchers("/api/*/adm/**").hasRole("ADMIN")
+                                // 나머지 인증·인가는 아직 우리 코드(Rq)가 하므로 Spring Security 는 통과시킨다
                                 .requestMatchers("/**").permitAll()
                                 .anyRequest().authenticated()
                 )
@@ -33,8 +44,31 @@ public class SecurityConfig {
                 // 브라우저 form 이 아니라 JSON API 이고, 인증에 header 도 쓰므로 CSRF 토큰 검사는 끈다
                 .csrf(AbstractHttpConfigurer::disable)
                 // 폼 로그인을 처리하는 기본 필터보다 앞에 우리 인증 필터를 끼운다
-                .addFilterBefore(customAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(customAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                // Security 가 막을 때의 기본 응답(빈 본문)을 우리 API 의 RsData 모양으로 바꾼다
+                .exceptionHandling(
+                        exceptionHandling -> exceptionHandling
+                                // 누구인지 모르는 요청(익명)이 막혔을 때
+                                .authenticationEntryPoint(
+                                        (request, response, authException) ->
+                                                writeRsData(response, new RsData<>("401-1", "로그인 후 이용해주세요."))
+                                )
+                                // 누구인지는 알지만 권한이 없어 막혔을 때
+                                .accessDeniedHandler(
+                                        (request, response, accessDeniedException) ->
+                                                writeRsData(response, new RsData<>("403-3", "관리자만 이용할 수 있습니다."))
+                                )
+                );
 
         return http.build();
+    }
+
+    // 컨트롤러 밖이라 GlobalExceptionHandler 가 잡지 못하므로, 같은 모양의 JSON 을 직접 쓴다
+    private void writeRsData(HttpServletResponse response, RsData<Void> rsData) throws IOException {
+        response.setStatus(rsData.statusCode());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        // charset 을 정하지 않으면 한글 msg 가 깨진다
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(jsonMapper.writeValueAsString(rsData));
     }
 }
