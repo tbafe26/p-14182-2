@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -579,5 +580,31 @@ public class ApiV1PostControllerTest {
 
                     assertThat(accessTokenSetCookies).hasSize(1);
                 });
+    }
+
+    @Test
+    @DisplayName("글 작성, apiKey 로만 인증하면 회원을 DB 에서 한 번만 찾는다")
+    void t20() throws Exception {
+        Member actor = memberService.findByUsername("user1").get();
+
+        clearInvocations(memberService);
+
+        mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actor.getApiKey())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print())
+                .andExpect(status().isCreated());
+
+        // 인증은 필터에서 한 번만 한다. 컨트롤러가 회원을 물을 때 다시 찾으면 안 된다
+        verify(memberService, times(1)).findByApiKey(actor.getApiKey());
     }
 }
