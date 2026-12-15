@@ -6,22 +6,32 @@ import com.back.global.exception.ServiceException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.annotation.RequestScope;
 
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 
-// 싱글톤 빈.
-// 주입받는 HttpServletRequest·HttpServletResponse 가 proxy 라서, 메서드를 부를 때마다 현재 요청의 객체로 위임된다.
-// 요청별 값을 필드에 저장하지 않으므로 Rq 자체는 요청마다 만들 필요가 없다.
+// 요청마다 새로 만들어지는 빈 (@RequestScope).
+// actor 처럼 요청마다 다른 값을 필드에 담으므로, 싱글톤이면 동시에 들어온 요청끼리 값이 섞인다.
+// 싱글톤인 인증 필터·컨트롤러에는 proxy 가 주입되고, 메서드를 부를 때마다 현재 요청의 Rq 로 위임된다.
+@RequestScope
 @Component
 @RequiredArgsConstructor
 public class Rq {
     private final MemberService memberService;
     private final HttpServletRequest req;
     private final HttpServletResponse resp;
+
+    // 현재 요청을 보낸 회원. 인증 필터가 인증에 성공하면 넣어 둔다
+    // 로그인이 필요한 API 는 Security 가 미리 막으므로, 그런 API 의 컨트롤러에서는 항상 값이 있다
+    @Getter
+    @Setter
+    private Member actor;
 
     // 요청에 실린 인증 정보. 없으면 빈 문자열
     public record AuthTokens(String apiKey, String accessToken) {
@@ -52,25 +62,6 @@ public class Rq {
                 getCookieValue("apiKey", ""),
                 getCookieValue("accessToken", "")
         );
-    }
-
-    // 현재 요청을 보낸 회원. apiKey 는 필수, accessToken 은 선택이다
-    public Member getActor() {
-        AuthTokens authTokens = getAuthTokens();
-        String apiKey = authTokens.apiKey();
-        String accessToken = authTokens.accessToken();
-
-        if (apiKey.isBlank())
-            throw new ServiceException("401-1", "로그인 후 이용해주세요.");
-
-        // 1. accessToken 이 유효하면 그 안의 회원 정보로 만든다 (서명만 확인하면 되므로 먼저 본다)
-        Member member = findByAccessToken(accessToken).orElse(null);
-
-        // 2. accessToken 이 없거나 만료·위조됐으면 apiKey 로 찾는다
-        // 토큰 재발급은 인증 필터가 이미 했으므로 여기서는 하지 않는다
-        if (member == null) member = findByApiKey(apiKey);
-
-        return member;
     }
 
     public Optional<Member> findByAccessToken(String accessToken) {
