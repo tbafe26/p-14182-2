@@ -228,9 +228,9 @@ public class ApiV1MemberControllerTest {
                 )
                 .andDo(print());
 
+        // 로그인이 필요한 API 이므로 Spring Security 가 컨트롤러 전에 막는다
         resultActions
-                .andExpect(handler().handlerType(ApiV1MemberController.class))
-                .andExpect(handler().methodName("me"))
+                .andExpect(result -> assertThat(result.getHandler()).isNull())
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-1"))
                 .andExpect(jsonPath("$.msg").value("로그인 후 이용해주세요."));
