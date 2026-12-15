@@ -13,7 +13,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -83,10 +82,11 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // Spring Security 는 우리 Member 를 모른다. 인증된 회원을 Security 가 아는 모양(UserDetails)으로 바꿔 알려 준다
-        // 비밀번호는 Security 가 확인하는 게 아니므로 비워 둔다 (인증은 위에서 우리 방식으로 이미 끝났다)
-        UserDetails user = new User(
+        // 이 객체는 Security 가 인증하려고 쓰는 게 아니다. 인증은 위에서 우리 방식으로 이미 끝났다
+        UserDetails user = new SecurityUser(
+                actor.getId(),
                 actor.getUsername(),
-                "",
+                actor.getName(),
                 List.of()
         );
 
