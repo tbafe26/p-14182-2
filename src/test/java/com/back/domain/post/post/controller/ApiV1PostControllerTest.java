@@ -84,9 +84,13 @@ public class ApiV1PostControllerTest {
     @Test
     @DisplayName("글 작성, without title")
     void t7() throws Exception {
+        // 로그인한 사용자의 요청이어야 본문 검증까지 간다. 로그인하지 않았다면 Security 가 먼저 401 로 막는다
+        String actorApiKey = memberService.findByUsername("user1").get().getApiKey();
+
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -111,9 +115,12 @@ public class ApiV1PostControllerTest {
     @Test
     @DisplayName("글 작성, without content")
     void t8() throws Exception {
+        String actorApiKey = memberService.findByUsername("user1").get().getApiKey();
+
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -138,6 +145,7 @@ public class ApiV1PostControllerTest {
     @Test
     @DisplayName("글 작성, with wrong json syntax")
     void t9() throws Exception {
+        String actorApiKey = memberService.findByUsername("user1").get().getApiKey();
 
         String wrongJsonBody = """
                 {
@@ -148,6 +156,7 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
+                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(wrongJsonBody)
                 )

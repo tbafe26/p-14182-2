@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -27,14 +28,30 @@ public class SecurityConfig {
                 .authorizeHttpRequests(
                         // 위에서부터 차례로 보고 처음 맞는 규칙 하나만 적용한다. 그래서 좁은 규칙을 위에 둔다
                         auth -> auth
-                                .requestMatchers("/favicon.ico").permitAll()
-                                .requestMatchers("/h2-console/**").permitAll()
+                                // 글·댓글 조회는 로그인 없이 볼 수 있다. {id:\d+} 는 숫자 한 칸만 맞는다
+                                .requestMatchers(
+                                        HttpMethod.GET,
+                                        "/api/*/posts",
+                                        "/api/*/posts/{id:\\d+}",
+                                        "/api/*/posts/{postId:\\d+}/comments",
+                                        "/api/*/posts/{postId:\\d+}/comments/{id:\\d+}"
+                                ).permitAll()
+                                // 로그인·로그아웃·회원가입은 아직 로그인하지 않은 사람이 부른다
+                                .requestMatchers(
+                                        "/api/*/members/login",
+                                        "/api/*/members/logout"
+                                ).permitAll()
+                                .requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/*/members"
+                                ).permitAll()
                                 // * 는 경로 한 칸(v1, v2 …), ** 는 그 뒤의 모든 경로
                                 // 필터가 관리자에게 붙인 ROLE_ADMIN 권한이 있어야 들어갈 수 있다
                                 .requestMatchers("/api/*/adm/**").hasRole("ADMIN")
-                                // 나머지 인증·인가는 아직 우리 코드(Rq)가 하므로 Spring Security 는 통과시킨다
-                                .requestMatchers("/**").permitAll()
-                                .anyRequest().authenticated()
+                                // 위에서 열어 두지 않은 API 는 모두 로그인해야 쓸 수 있다
+                                .requestMatchers("/api/*/**").authenticated()
+                                // API 가 아닌 요청(H2 콘솔, Swagger, 홈 화면 등)은 막지 않는다
+                                .anyRequest().permitAll()
                 )
                 .headers(
                         headers -> headers

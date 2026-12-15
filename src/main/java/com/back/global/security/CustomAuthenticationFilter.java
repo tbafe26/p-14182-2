@@ -65,7 +65,7 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
 
         Rq.AuthTokens authTokens = rq.getAuthTokens();
 
-        // 인증 정보가 없으면 판단을 컨트롤러에 맡긴다 (글 목록처럼 로그인 없이 쓰는 API 도 있다)
+        // 인증 정보가 없으면 익명 요청으로 넘긴다. 로그인이 필요한 API 인지는 SecurityConfig 의 규칙이 판단한다
         if (authTokens.isEmpty()) {
             filterChain.doFilter(request, response);
             return;
