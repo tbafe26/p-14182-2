@@ -57,4 +57,11 @@ public class Ut {
             return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         }
     }
+
+    public static class json {
+        // 객체를 JSON 문자열로 바꾼다 (아직 구현 전)
+        public static String toString(Object object) {
+            return null;
+        }
+    }
 }
