@@ -139,6 +139,10 @@ public class ApiV1MemberControllerTest {
                     // 모든 경로의 요청에 함께 가고, JavaScript 에서는 읽을 수 없어야 한다
                     assertThat(apiKeyCookie.getPath()).isEqualTo("/");
                     assertThat(apiKeyCookie.isHttpOnly()).isTrue();
+                    // HTTPS 로만 보내고, 다른 사이트에서 시작된 요청에는 싣지 않으며, 브라우저를 닫아도 1년 동안 남는다
+                    assertThat(apiKeyCookie.getSecure()).isTrue();
+                    assertThat(apiKeyCookie.getAttribute("SameSite")).isEqualTo("Strict");
+                    assertThat(apiKeyCookie.getMaxAge()).isEqualTo(60 * 60 * 24 * 365);
 
                     // accessToken 도 같은 조건의 쿠키로 내려준다
                     Cookie accessTokenCookie = result.getResponse().getCookie("accessToken");
@@ -146,6 +150,13 @@ public class ApiV1MemberControllerTest {
                     assertThat(accessTokenCookie.getValue()).isNotBlank();
                     assertThat(accessTokenCookie.getPath()).isEqualTo("/");
                     assertThat(accessTokenCookie.isHttpOnly()).isTrue();
+                    assertThat(accessTokenCookie.getSecure()).isTrue();
+                    assertThat(accessTokenCookie.getAttribute("SameSite")).isEqualTo("Strict");
+                    assertThat(accessTokenCookie.getMaxAge()).isEqualTo(60 * 60 * 24 * 365);
+
+                    // 실제로 나가는 Set-Cookie 헤더에도 속성이 붙어야 한다
+                    assertThat(result.getResponse().getHeaders("Set-Cookie"))
+                            .allSatisfy(setCookie -> assertThat(setCookie).contains("Secure", "SameSite=Strict"));
                 });
     }
 
@@ -513,6 +524,10 @@ public class ApiV1MemberControllerTest {
                     assertThat(accessTokenCookie.getMaxAge()).isEqualTo(0);
                     assertThat(accessTokenCookie.getPath()).isEqualTo("/");
                     assertThat(accessTokenCookie.isHttpOnly()).isTrue();
+
+                    // 지울 때도 같은 속성으로 덮어쓴다
+                    assertThat(apiKeyCookie.getSecure()).isTrue();
+                    assertThat(accessTokenCookie.getSecure()).isTrue();
                 });
     }
 
