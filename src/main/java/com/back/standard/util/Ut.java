@@ -60,7 +60,9 @@ public class Ut {
     }
 
     public static class json {
-        private static final JsonMapper jsonMapper = JsonMapper.builder().build();
+        // 기본은 직접 만든 매퍼라 Spring 없이도(단위 테스트 등) 쓸 수 있다
+        // 애플리케이션이 뜨면 AppConfig 가 Spring 이 설정한 매퍼로 바꿔 넣는다 (Ut 는 Spring 을 모른다)
+        public static JsonMapper jsonMapper = JsonMapper.builder().build();
 
         // 객체를 JSON 문자열로 바꾼다. 빈을 주입받을 수 없는 곳에서도 한 줄로 쓸 수 있다
         public static String toString(Object object) {
