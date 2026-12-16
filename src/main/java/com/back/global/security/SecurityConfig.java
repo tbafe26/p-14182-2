@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -59,6 +60,16 @@ public class SecurityConfig {
                 )
                 // 브라우저 form 이 아니라 JSON API 이고, 인증에 header 도 쓰므로 CSRF 토큰 검사는 끈다
                 .csrf(AbstractHttpConfigurer::disable)
+                // REST API 에서 쓰지 않는 Security 기능은 끈다. 켜 두면 우리 모르게 요청을 가로챈다
+                // 폼 로그인 화면, HTTP Basic 인증, POST /logout 을 처리하는 기본 로그아웃
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                // 인증은 요청마다 apiKey·accessToken 으로 하므로 서버 세션을 만들지 않는다
+                .sessionManagement(
+                        sessionManagement -> sessionManagement
+                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
                 // 폼 로그인을 처리하는 기본 필터보다 앞에 우리 인증 필터를 끼운다
                 .addFilterBefore(customAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 // Security 가 막을 때의 기본 응답(빈 본문)을 우리 API 의 RsData 모양으로 바꾼다
