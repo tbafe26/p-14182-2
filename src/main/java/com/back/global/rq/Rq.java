@@ -3,23 +3,22 @@ package com.back.global.rq;
 import com.back.domain.member.member.entity.Member;
 import com.back.domain.member.member.service.MemberService;
 import com.back.global.exception.ServiceException;
+import com.back.global.security.SecurityUser;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.annotation.RequestScope;
 
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 
-// 요청마다 새로 만들어지는 빈 (@RequestScope).
-// actor 처럼 요청마다 다른 값을 필드에 담으므로, 싱글톤이면 동시에 들어온 요청끼리 값이 섞인다.
-// 싱글톤인 인증 필터·컨트롤러에는 proxy 가 주입되고, 메서드를 부를 때마다 현재 요청의 Rq 로 위임된다.
-@RequestScope
+// 싱글톤 빈.
+// 주입받는 HttpServletRequest·HttpServletResponse 가 proxy 라서, 메서드를 부를 때마다 현재 요청의 객체로 위임된다.
+// 요청한 회원은 필드에 두지 않고 요청마다 따로 있는 SecurityContext 에서 꺼내므로, Rq 자체는 요청마다 만들 필요가 없다.
 @Component
 @RequiredArgsConstructor
 public class Rq {
@@ -27,11 +26,16 @@ public class Rq {
     private final HttpServletRequest req;
     private final HttpServletResponse resp;
 
-    // 현재 요청을 보낸 회원. 인증 필터가 인증에 성공하면 넣어 둔다
-    // 로그인이 필요한 API 는 Security 가 미리 막으므로, 그런 API 의 컨트롤러에서는 항상 값이 있다
-    @Getter
-    @Setter
-    private Member actor;
+    // 현재 요청을 보낸 회원. 인증 필터가 SecurityContext 에 넣어 둔 SecurityUser 로 만든다 (DB 조회 없음)
+    // 로그인이 필요한 API 는 Security 가 미리 막으므로 그런 API 의 컨트롤러에서는 항상 있고, 익명 요청이면 null
+    public Member getActor() {
+        return Optional.ofNullable(SecurityContextHolder.getContext().getAuthentication())
+                .map(Authentication::getPrincipal)
+                .filter(principal -> principal instanceof SecurityUser)
+                .map(principal -> (SecurityUser) principal)
+                .map(securityUser -> new Member(securityUser.getId(), securityUser.getUsername(), securityUser.getName()))
+                .orElse(null);
+    }
 
     // 요청에 실린 인증 정보. 없으면 빈 문자열
     public record AuthTokens(String apiKey, String accessToken) {

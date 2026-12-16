@@ -84,9 +84,6 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
             if (!authTokens.accessToken().isBlank()) rq.refreshAccessToken(actor);
         }
 
-        // 컨트롤러가 rq.getActor() 로 다시 인증하지 않고 이 회원을 쓰도록 요청 범위 Rq 에 넣어 둔다
-        rq.setActor(actor);
-
         // Spring Security 는 우리 Member 를 모른다. 인증된 회원을 Security 가 아는 모양(UserDetails)으로 바꿔 알려 준다
         // 이 객체는 Security 가 인증하려고 쓰는 게 아니다. 인증은 위에서 우리 방식으로 이미 끝났다
         // 관리자인지는 우리가 판단하고, Security 에는 ROLE_ADMIN 권한으로 알려 준다
@@ -109,6 +106,7 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
         );
 
         // 이 요청이 끝날 때까지 Security 는 이 요청을 인증된 사용자의 요청으로 본다
+        // 컨트롤러도 rq.getActor() 로 다시 인증하지 않고 여기 넣은 사용자를 꺼내 쓴다
         SecurityContextHolder
                 .getContext()
                 .setAuthentication(authentication);
