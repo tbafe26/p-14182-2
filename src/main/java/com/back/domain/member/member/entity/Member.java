@@ -5,7 +5,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -42,8 +47,24 @@ public class Member extends BaseEntity {
     }
 
     // 지금은 역할 컬럼이 없으므로 아이디로 관리자를 정한다 (토큰으로 만든 회원 객체에도 username 은 있다)
-    // 인증 필터가 이 값으로 ROLE_ADMIN 권한을 붙인다
     public boolean isAdmin() {
         return "system".equals(username) || "admin".equals(username);
+    }
+
+    // Spring Security 에 알려 줄 권한. 인증 필터와 CustomUserDetailsService 가 같은 규칙을 쓰도록 여기 한곳에 둔다
+    // hasRole("ADMIN") 은 "ROLE_" 를 붙인 ROLE_ADMIN 권한이 있는지 본다
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        return getAuthoritiesAsStringList()
+                .stream()
+                .map(SimpleGrantedAuthority::new)
+                .toList();
+    }
+
+    private List<String> getAuthoritiesAsStringList() {
+        List<String> authorities = new ArrayList<>();
+
+        if (isAdmin()) authorities.add("ROLE_ADMIN");
+
+        return authorities;
     }
 }

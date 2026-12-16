@@ -13,16 +13,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Collection;
-import java.util.List;
 
 // 컨트롤러보다 먼저, 모든 요청을 한 번씩 거치는 인증 필터
 // OncePerRequestFilter: 한 요청 안에서 forward 등으로 다시 불려도 한 번만 실행된다
@@ -85,17 +81,11 @@ public class CustomAuthenticationFilter extends OncePerRequestFilter {
 
         // Spring Security 는 우리 Member 를 모른다. 인증된 회원을 Security 가 아는 모양(UserDetails)으로 바꿔 알려 준다
         // 이 객체는 Security 가 인증하려고 쓰는 게 아니다. 인증은 위에서 우리 방식으로 이미 끝났다
-        // 관리자인지는 우리가 판단하고, Security 에는 ROLE_ADMIN 권한으로 알려 준다
-        // hasRole("ADMIN") 은 "ROLE_" 를 붙인 ROLE_ADMIN 권한이 있는지 본다
-        Collection<? extends GrantedAuthority> authorities = actor.isAdmin()
-                ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
-                : List.of();
-
         UserDetails user = new SecurityUser(
                 actor.getId(),
                 actor.getUsername(),
                 actor.getName(),
-                authorities
+                actor.getAuthorities()
         );
 
         Authentication authentication = new UsernamePasswordAuthenticationToken(
