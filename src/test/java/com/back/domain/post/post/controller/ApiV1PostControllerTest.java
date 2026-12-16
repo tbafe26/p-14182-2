@@ -615,4 +615,39 @@ public class ApiV1PostControllerTest {
                 // 인증은 요청마다 apiKey·accessToken 으로 하므로 세션(JSESSIONID)이 필요 없다
                 .andExpect(result -> assertThat(result.getRequest().getSession(false)).isNull());
     }
+
+    @Test
+    @DisplayName("글 작성 preflight, 허용한 출처에서 보낸 OPTIONS 요청은 로그인 없이 통과하고 CORS 허용 헤더를 받는다")
+    void t22() throws Exception {
+        // 브라우저는 다른 출처로 POST 를 보내기 전에, 쿠키·Authorization 없이 OPTIONS 로 먼저 물어본다
+        ResultActions resultActions = mvc
+                .perform(
+                        options("/api/v1/posts")
+                                .header("Origin", "http://localhost:3000")
+                                .header("Access-Control-Request-Method", "POST")
+                                .header("Access-Control-Request-Headers", "Content-Type")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+    }
+
+    @Test
+    @DisplayName("글 작성 preflight, 허용하지 않은 출처면 403")
+    void t23() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        options("/api/v1/posts")
+                                .header("Origin", "https://evil.example.com")
+                                .header("Access-Control-Request-Method", "POST")
+                )
+                .andDo(print());
+
+        resultActions
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
 }
