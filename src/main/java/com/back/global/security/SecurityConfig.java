@@ -1,6 +1,7 @@
 package com.back.global.security;
 
 import com.back.global.rsData.RsData;
+import com.back.standard.util.Ut;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +13,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 
@@ -20,7 +20,6 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final CustomAuthenticationFilter customAuthenticationFilter;
-    private final JsonMapper jsonMapper;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) {
@@ -86,6 +85,6 @@ public class SecurityConfig {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         // charset 을 정하지 않으면 한글 msg 가 깨진다
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write(jsonMapper.writeValueAsString(rsData));
+        response.getWriter().write(Ut.json.toString(rsData));
     }
 }

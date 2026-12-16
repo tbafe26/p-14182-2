@@ -2,6 +2,7 @@ package com.back.standard.util;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -59,9 +60,11 @@ public class Ut {
     }
 
     public static class json {
-        // 객체를 JSON 문자열로 바꾼다 (아직 구현 전)
+        private static final JsonMapper jsonMapper = JsonMapper.builder().build();
+
+        // 객체를 JSON 문자열로 바꾼다. 빈을 주입받을 수 없는 곳에서도 한 줄로 쓸 수 있다
         public static String toString(Object object) {
-            return null;
+            return jsonMapper.writeValueAsString(object);
         }
     }
 }
