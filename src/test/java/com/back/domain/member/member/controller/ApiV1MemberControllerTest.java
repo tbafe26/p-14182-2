@@ -514,4 +514,19 @@ public class ApiV1MemberControllerTest {
                     assertThat(accessTokenCookie.isHttpOnly()).isTrue();
                 });
     }
+
+    @Test
+    @DisplayName("POST /logout 은 Spring Security 의 기본 로그아웃이 가로채지 않는다")
+    void t20() throws Exception {
+        ResultActions resultActions = mvc
+                .perform(
+                        post("/logout")
+                )
+                .andDo(print());
+
+        // 우리 로그아웃은 DELETE /api/v1/members/logout 이다. /logout 은 없는 주소여야 한다
+        // Security 의 기본 로그아웃이 켜져 있으면 /login?logout 으로 redirect(302) 한다
+        resultActions
+                .andExpect(status().isNotFound());
+    }
 }

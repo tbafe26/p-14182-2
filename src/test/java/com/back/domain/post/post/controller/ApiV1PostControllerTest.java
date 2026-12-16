@@ -607,4 +607,24 @@ public class ApiV1PostControllerTest {
         // 인증은 필터에서 한 번만 한다. 컨트롤러가 회원을 물을 때 다시 찾으면 안 된다
         verify(memberService, times(1)).findByApiKey(actor.getApiKey());
     }
+
+    @Test
+    @DisplayName("글 작성, 로그인하지 않아 막혀도 서버에 세션을 만들지 않는다")
+    void t21() throws Exception {
+        mvc
+                .perform(
+                        post("/api/v1/posts")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                            "title": "제목",
+                                            "content": "내용"
+                                        }
+                                        """)
+                )
+                .andDo(print())
+                .andExpect(status().isUnauthorized())
+                // 인증은 요청마다 apiKey·accessToken 으로 하므로 세션(JSESSIONID)이 필요 없다
+                .andExpect(result -> assertThat(result.getRequest().getSession(false)).isNull());
+    }
 }
