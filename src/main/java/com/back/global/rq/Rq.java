@@ -130,9 +130,16 @@ public class Rq {
         cookie.setPath("/");
         // JavaScript(document.cookie)로 읽을 수 없게 한다
         cookie.setHttpOnly(true);
+        // HTTPS 요청에만 싣는다. 브라우저는 localhost 를 안전한 출처로 보므로 개발 중 http://localhost 에서도 쓸 수 있다
+        cookie.setSecure(true);
+        // 다른 사이트에서 시작된 요청(링크, form, fetch)에는 싣지 않는다. CSRF 토큰 검사를 껐으므로 여기서 막는다
+        cookie.setAttribute("SameSite", "Strict");
+        // Domain 은 정하지 않는다. 그러면 쿠키를 준 호스트에만 실려 범위가 가장 좁다
 
         // 같은 이름·경로의 쿠키를 Max-Age=0 으로 덮어쓰면 브라우저가 그 쿠키를 지운다
+        // 값이 있으면 1년 동안 남긴다 (Max-Age 가 없으면 브라우저를 닫을 때 사라진다)
         if (value.isBlank()) cookie.setMaxAge(0);
+        else cookie.setMaxAge(60 * 60 * 24 * 365);
 
         resp.addCookie(cookie);
     }

@@ -154,9 +154,11 @@ public class ApiV1MemberControllerTest {
                     assertThat(accessTokenCookie.getAttribute("SameSite")).isEqualTo("Strict");
                     assertThat(accessTokenCookie.getMaxAge()).isEqualTo(60 * 60 * 24 * 365);
 
-                    // 실제로 나가는 Set-Cookie 헤더에도 속성이 붙어야 한다
+                    // 실제로 나가는 Set-Cookie 헤더에도 Secure 가 붙어야 한다
+                    // SameSite 는 쿠키 객체로만 확인한다. MockMvc 의 가짜 응답은 setAttribute 로 넣은 속성을 헤더 문자열에 쓰지 않는다
+                    // (실제 Tomcat 은 "...; Secure; HttpOnly; SameSite=Strict" 로 내보낸다)
                     assertThat(result.getResponse().getHeaders("Set-Cookie"))
-                            .allSatisfy(setCookie -> assertThat(setCookie).contains("Secure", "SameSite=Strict"));
+                            .allSatisfy(setCookie -> assertThat(setCookie).contains("Secure"));
                 });
     }
 
