@@ -22,7 +22,7 @@
 | 2부 | 019 ~ 047 | 회원가입·로그인, Authorization header, 쓰기 API 인증·인가, Request Scope, 엔티티의 인가 규칙, 내 정보 API | 409, Bearer, 401 vs 403, Hibernate proxy, scoped proxy | [2부. 로그인과 인가](docs/part2-login-authorization.md) |
 | 3부 | 048 ~ 064 | 로그인 시 HttpOnly 쿠키 발급, header·쿠키 둘 다로 인증, 로그아웃, Swagger 인증 | XSS, localStorage vs 쿠키, `Set-Cookie`, HttpOnly, Path, `Max-Age=0`, profile | [3부. HttpOnly 쿠키](docs/part3-httponly-cookie.md) |
 | 4부 | 065 ~ 088 | JWT Access Token 발급, DB 조회 없는 인증, 만료된 토큰 재발급 | JWT, 서명과 secret, jjwt, 만료, Refresh Token, claim | [4부. Access Token (JWT)](docs/part4-access-token.md) |
-| 5부 (진행 중) | 089 ~ 119 | 관리자 API, Spring Security 도입, 비밀번호 BCrypt, 인증 필터, Security 인가 | 403, 입구컷, 필터 체인, CSRF·SameSite, 단방향 해시, 순환 참조, SecurityContext, ROLE_, 요청 범위 빈 | [5부. 관리자 API 와 Spring Security](docs/part5-spring-security.md) |
+| 5부 | 089 ~ 133 | 관리자 API, Spring Security 도입, 비밀번호 BCrypt, 인증 필터, Security 인가, 테스트 인증, 쿠키 보안, CORS | 403, 입구컷, 필터 체인, CSRF·SameSite, 단방향 해시, 순환 참조, SecurityContext, ROLE_, STATELESS, `@WithUserDetails`, `Secure`, preflight | [5부. 관리자 API 와 Spring Security](docs/part5-spring-security.md) |
 
 ## 기술 스택과 실행 방법
 
@@ -67,7 +67,7 @@
 
 ## 인증 방법 (현재)
 
-1. 로그인해서 API key 와 Access Token(JWT, 20분 만료)을 받습니다. 응답 body 의 `apiKey`, `accessToken` 과 함께 같은 값의 `apiKey`, `accessToken` 쿠키(`Path=/; HttpOnly`)도 내려옵니다.
+1. 로그인해서 API key 와 Access Token(JWT, 20분 만료)을 받습니다. 응답 body 의 `apiKey`, `accessToken` 과 함께 같은 값의 `apiKey`, `accessToken` 쿠키(`Path=/; Secure; HttpOnly; SameSite=Strict`, 1년 유지)도 내려옵니다.
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/members/login" -H "Content-Type: application/json" -d '{"username": "user1", "password": "1234"}'
@@ -87,6 +87,7 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 - 운영(`prod`)이 아닐 때 샘플 회원의 API key 는 username 과 같습니다. `Authorization: Bearer user1` 로 바로 시험할 수 있고, Swagger UI 의 **Authorize** 에 `user1` 을 넣어도 됩니다. 102 이전에 만든 개발 DB(`db_dev`)라면 비밀번호가 평문으로 남아 로그인할 수 없으므로 파일을 지우고 다시 실행합니다.
 - 글·댓글 조회(GET)는 인증 없이 됩니다. 수정·삭제는 작성자 본인만 할 수 있습니다.
 - 관리자 API(`/api/v1/adm/members`, `/api/v1/adm/members/{id}`, `/api/v1/adm/posts/count`)는 `system`, `admin` 만 쓸 수 있습니다.
+- 다른 출처의 화면은 `http://localhost:3000`, `https://cdpn.io` 만 `/api/**` 를 부를 수 있습니다(CORS). `SameSite=Strict` 라 `cdpn.io` 처럼 다른 사이트의 화면에서는 쿠키가 실리지 않으므로 `Authorization` header 를 씁니다.
 
 | 상황 | 응답 |
 |---|---|
@@ -123,8 +124,8 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 | 비밀번호를 평문으로 저장·비교한다 | [`024`](https://github.com/tbafe26/p-14182-2/commit/024) | [`102`](https://github.com/tbafe26/p-14182-2/commit/102) BCrypt 로 저장하고 `matches` 로 비교 |
 | API key 가 만료되지 않는다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | 남음 — 유출되면 계속 쓸 수 있다 |
 | 동시 가입 시 unique 제약 위반이 500 으로 나간다 | [`022`](https://github.com/tbafe26/p-14182-2/commit/022) | 남음 — `DataIntegrityViolationException` 처리 없음 |
-| 쿠키 인증은 CSRF 에 노출된다 | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) | 남음 — `SameSite` 를 지정하지 않았고, [`100`](https://github.com/tbafe26/p-14182-2/commit/100) 에서 CSRF 토큰 검사도 껐다 |
-| 쿠키에 `Secure` 속성과 만료가 없다 | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) | 남음 — HTTP 에도 실리고, 브라우저를 닫으면 사라짐 |
+| 쿠키 인증은 CSRF 에 노출된다 | [`054`](https://github.com/tbafe26/p-14182-2/commit/054) | [`130`](https://github.com/tbafe26/p-14182-2/commit/130) `SameSite=Strict` — [`100`](https://github.com/tbafe26/p-14182-2/commit/100) 에서 끈 CSRF 토큰 검사 대신 다른 사이트의 요청에 쿠키를 싣지 않음 |
+| 쿠키에 `Secure` 속성과 만료가 없다 | [`052`](https://github.com/tbafe26/p-14182-2/commit/052) | [`130`](https://github.com/tbafe26/p-14182-2/commit/130) `Secure` 와 1년 `Max-Age` |
 | 로그아웃(쿠키 삭제)이 없다 | [`049`](https://github.com/tbafe26/p-14182-2/commit/049) | [`062`](https://github.com/tbafe26/p-14182-2/commit/062) 같은 이름·Path 의 쿠키를 `Max-Age=0` 으로 덮어씀 |
 | 로그아웃해도 API key·Access Token 은 서버에서 유효하다 | [`062`](https://github.com/tbafe26/p-14182-2/commit/062) | 남음 — 쿠키만 지움 |
 | 개발 중 요청마다 UUID API key 를 찾아 복사해야 한다 | [`016`](https://github.com/tbafe26/p-14182-2/commit/016) | [`059`](https://github.com/tbafe26/p-14182-2/commit/059) 샘플 회원 API key 를 username 으로, [`060`](https://github.com/tbafe26/p-14182-2/commit/060) 운영에서는 제외 |
@@ -140,6 +141,9 @@ curl -X POST "http://localhost:8080/api/v1/posts" -H "Authorization: Bearer {API
 | 잘못된 인증 정보도 컨트롤러까지 들어온다 | [`039`](https://github.com/tbafe26/p-14182-2/commit/039) | [`105`](https://github.com/tbafe26/p-14182-2/commit/105) 인증 필터가 먼저 확인하고 RsData JSON 으로 거절 |
 | 필터와 `Rq` 가 같은 요청을 두 번 인증한다 | [`105`](https://github.com/tbafe26/p-14182-2/commit/105) | [`118`](https://github.com/tbafe26/p-14182-2/commit/118) 필터가 찾은 회원을 요청 범위 `Rq` 에 넣고 `getActor()` 는 꺼내기만 함 |
 | Security 가 막을 때 본문 없는 403 이 나간다 | [`113`](https://github.com/tbafe26/p-14182-2/commit/113) | [`113`](https://github.com/tbafe26/p-14182-2/commit/113) entry point(401-1)와 access denied handler(403-3)를 RsData JSON 으로 |
-| 인증된 회원을 SecurityContext 와 `Rq` 두 곳에 둔다 | [`118`](https://github.com/tbafe26/p-14182-2/commit/118) | 남음 |
-| 막힐 때 JSON 을 쓰는 코드와 공개 API 목록이 필터·`SecurityConfig` 두 곳에 있다 | [`116`](https://github.com/tbafe26/p-14182-2/commit/116) | 남음 |
+| 인증된 회원을 SecurityContext 와 `Rq` 두 곳에 둔다 | [`118`](https://github.com/tbafe26/p-14182-2/commit/118) | [`120`](https://github.com/tbafe26/p-14182-2/commit/120) `rq.getActor()` 가 SecurityContext 에서 꺼내고 `Rq` 의 필드를 없앰 |
+| 막힐 때 JSON 을 쓰는 코드와 공개 API 목록이 필터·`SecurityConfig` 두 곳에 있다 | [`116`](https://github.com/tbafe26/p-14182-2/commit/116) | 일부 — [`122`](https://github.com/tbafe26/p-14182-2/commit/122) JSON 문자열은 `Ut.json.toString` 하나로 만듦. 응답 쓰기와 공개 API 목록은 남음 |
+| Security 기본 로그아웃이 `POST /logout` 을 가로채고, 막힌 요청마다 세션을 만든다 | [`124`](https://github.com/tbafe26/p-14182-2/commit/124) | [`125`](https://github.com/tbafe26/p-14182-2/commit/125) 쓰지 않는 기능을 끄고 `STATELESS` |
+| 테스트마다 회원을 찾아 인증 header 를 붙인다 | [`116`](https://github.com/tbafe26/p-14182-2/commit/116) | [`127`](https://github.com/tbafe26/p-14182-2/commit/127) `CustomUserDetailsService` → [`128`](https://github.com/tbafe26/p-14182-2/commit/128) `@WithUserDetails` |
+| 다른 출처의 preflight(`OPTIONS`)가 401 로 막힌다 | [`131`](https://github.com/tbafe26/p-14182-2/commit/131) | [`132`](https://github.com/tbafe26/p-14182-2/commit/132) CORS 를 Security 에서 처리 |
 | JWT secret 이 저장소(`application.yaml`)에 있다 | [`073`](https://github.com/tbafe26/p-14182-2/commit/073) | 남음 — 학습용 |
