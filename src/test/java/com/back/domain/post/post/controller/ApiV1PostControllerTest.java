@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -47,14 +48,11 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성")
+    @WithUserDetails("user1")
     void t1() throws Exception {
-        Member actor = memberService.findByUsername("user1").get();
-        String actorApiKey = actor.getApiKey();
-
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -84,14 +82,12 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성, without title")
+    // 로그인한 사용자의 요청이어야 본문 검증까지 간다. 로그인하지 않았다면 Security 가 먼저 401 로 막는다
+    @WithUserDetails("user1")
     void t7() throws Exception {
-        // 로그인한 사용자의 요청이어야 본문 검증까지 간다. 로그인하지 않았다면 Security 가 먼저 401 로 막는다
-        String actorApiKey = memberService.findByUsername("user1").get().getApiKey();
-
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -115,13 +111,11 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성, without content")
+    @WithUserDetails("user1")
     void t8() throws Exception {
-        String actorApiKey = memberService.findByUsername("user1").get().getApiKey();
-
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -145,9 +139,8 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 작성, with wrong json syntax")
+    @WithUserDetails("user1")
     void t9() throws Exception {
-        String actorApiKey = memberService.findByUsername("user1").get().getApiKey();
-
         String wrongJsonBody = """
                 {
                     "title": 제목",
@@ -157,7 +150,6 @@ public class ApiV1PostControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts")
-                                .header("Authorization", "Bearer " + actorApiKey)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(wrongJsonBody)
                 )
@@ -342,15 +334,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 수정")
+    @WithUserDetails("user1")
     void t2() throws Exception {
         int id = 1;
         // 1번 글의 작성자는 user1
-        Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -371,15 +362,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 수정, 작성자가 아니면 403-1")
+    @WithUserDetails("user2")
     void t12() throws Exception {
         int id = 1;
         // 1번 글의 작성자는 user1 이므로 user2 는 수정할 수 없다
-        Member actor = memberService.findByUsername("user2").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -400,15 +390,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 삭제")
+    @WithUserDetails("user1")
     void t3() throws Exception {
         int id = 1;
         // 1번 글의 작성자는 user1
-        Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 
@@ -422,15 +411,14 @@ public class ApiV1PostControllerTest {
 
     @Test
     @DisplayName("글 삭제, 작성자가 아니면 403-2")
+    @WithUserDetails("user2")
     void t13() throws Exception {
         int id = 1;
         // 1번 글의 작성자는 user1 이므로 user2 는 삭제할 수 없다
-        Member actor = memberService.findByUsername("user2").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/" + id)
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 

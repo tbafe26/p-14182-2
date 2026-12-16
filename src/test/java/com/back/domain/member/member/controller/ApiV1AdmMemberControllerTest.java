@@ -31,10 +31,6 @@ public class ApiV1AdmMemberControllerTest {
     @Autowired
     private MemberService memberService;
 
-    private String adminApiKey() {
-        return memberService.findByUsername("admin").get().getApiKey();
-    }
-
     @Test
     @DisplayName("회원 다건조회")
     // 헤더를 붙이는 대신, admin 이 이미 인증된 상태(SecurityContext)로 요청한다
@@ -69,13 +65,13 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("회원 단건조회")
+    @WithUserDetails("admin")
     void t2() throws Exception {
         Member member = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + member.getId())
-                                .header("Authorization", "Bearer " + adminApiKey())
                 )
                 .andDo(print());
 
@@ -92,11 +88,11 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("회원 단건조회, 없는 회원이면 404")
+    @WithUserDetails("admin")
     void t3() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + Integer.MAX_VALUE)
-                                .header("Authorization", "Bearer " + adminApiKey())
                 )
                 .andDo(print());
 
@@ -109,13 +105,11 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("회원 다건조회, 관리자가 아니면 403-3")
+    @WithUserDetails("user1")
     void t4() throws Exception {
-        Member actor = memberService.findByUsername("user1").get();
-
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members")
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 
@@ -129,13 +123,13 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("회원 단건조회, 관리자가 아니면 403-3")
+    @WithUserDetails("user1")
     void t5() throws Exception {
         Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members/" + actor.getId())
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 

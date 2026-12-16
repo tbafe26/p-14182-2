@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -31,13 +32,11 @@ public class ApiV1AdmPostControllerTest {
 
     @Test
     @DisplayName("글 통계")
+    @WithUserDetails("admin")
     void t1() throws Exception {
-        String adminApiKey = memberService.findByUsername("admin").get().getApiKey();
-
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/posts/count")
-                                .header("Authorization", "Bearer " + adminApiKey)
                 )
                 .andDo(print());
 
@@ -50,13 +49,11 @@ public class ApiV1AdmPostControllerTest {
 
     @Test
     @DisplayName("글 통계, 관리자가 아니면 403-3")
+    @WithUserDetails("user1")
     void t2() throws Exception {
-        String user1ApiKey = memberService.findByUsername("user1").get().getApiKey();
-
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/posts/count")
-                                .header("Authorization", "Bearer " + user1ApiKey)
                 )
                 .andDo(print());
 

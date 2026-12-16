@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -99,16 +100,15 @@ public class ApiV1PostCommentControllerTest {
 
     @Test
     @DisplayName("댓글 삭제")
+    @WithUserDetails("user1")
     void t3() throws Exception {
         int postId = 1;
         int id = 1;
         // 1번 댓글의 작성자는 user1
-        Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/%d/comments/%d".formatted(postId, id))
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 
@@ -122,16 +122,15 @@ public class ApiV1PostCommentControllerTest {
 
     @Test
     @DisplayName("댓글 수정")
+    @WithUserDetails("user1")
     void t4() throws Exception {
         int postId = 1;
         int id = 1;
         // 1번 댓글의 작성자는 user1
-        Member actor = memberService.findByUsername("user1").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/%d/comments/%d".formatted(postId, id))
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -151,6 +150,7 @@ public class ApiV1PostCommentControllerTest {
 
     @Test
     @DisplayName("댓글 작성")
+    @WithUserDetails("user2")
     void t5() throws Exception {
         int postId = 1;
         // 고정된 user1 이 아니라 요청한 회원이 작성자가 되는지 보려고 user2 로 작성한다
@@ -159,7 +159,6 @@ public class ApiV1PostCommentControllerTest {
         ResultActions resultActions = mvc
                 .perform(
                         post("/api/v1/posts/%d/comments".formatted(postId))
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -189,16 +188,15 @@ public class ApiV1PostCommentControllerTest {
 
     @Test
     @DisplayName("댓글 수정, 작성자가 아니면 403-1")
+    @WithUserDetails("user2")
     void t6() throws Exception {
         int postId = 1;
         int id = 1;
         // 1번 댓글의 작성자는 user1 이므로 user2 는 수정할 수 없다
-        Member actor = memberService.findByUsername("user2").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         put("/api/v1/posts/%d/comments/%d".formatted(postId, id))
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -218,16 +216,15 @@ public class ApiV1PostCommentControllerTest {
 
     @Test
     @DisplayName("댓글 삭제, 작성자가 아니면 403-2")
+    @WithUserDetails("user2")
     void t7() throws Exception {
         int postId = 1;
         int id = 1;
         // 1번 댓글의 작성자는 user1 이므로 user2 는 삭제할 수 없다
-        Member actor = memberService.findByUsername("user2").get();
 
         ResultActions resultActions = mvc
                 .perform(
                         delete("/api/v1/posts/%d/comments/%d".formatted(postId, id))
-                                .header("Authorization", "Bearer " + actor.getApiKey())
                 )
                 .andDo(print());
 
