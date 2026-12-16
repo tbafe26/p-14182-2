@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -36,11 +37,12 @@ public class ApiV1AdmMemberControllerTest {
 
     @Test
     @DisplayName("회원 다건조회")
+    // 헤더를 붙이는 대신, admin 이 이미 인증된 상태(SecurityContext)로 요청한다
+    @WithUserDetails("admin")
     void t1() throws Exception {
         ResultActions resultActions = mvc
                 .perform(
                         get("/api/v1/adm/members")
-                                .header("Authorization", "Bearer " + adminApiKey())
                 )
                 .andDo(print());
 
